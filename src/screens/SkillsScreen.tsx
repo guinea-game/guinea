@@ -160,7 +160,7 @@ function EquipSlam({ equipped, children }: { equipped: boolean; children: React.
 
 const styles = StyleSheet.create({
   ring: { position: "absolute", top: -6, left: -6, right: -6, bottom: -6, borderRadius: 40, borderWidth: 4, borderColor: colors.gold },
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
 
   tabs: { flexDirection: "row", gap: 8, marginBottom: 10 },
   tabButton: { flex: 1 },

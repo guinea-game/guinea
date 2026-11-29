@@ -1,16 +1,14 @@
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import { Text } from "./GameText";
 import { colors, fonts } from "../theme";
-import { frameImages, headerKit, icons, navIcons } from "../assets";
-import { Panel } from "./NineSlice";
-import { ProgressBar } from "./ProgressBar";
-import { formatGameNumber, getExpToLevel } from "../state/gameMath";
+import { icons, levelFrames } from "../assets";
+import { Text } from "./GameText";
+import { formatGameNumber } from "../state/gameMath";
 import { CHIP_WIDTH, ResourceBar } from "./ResourceBar";
 import { ConfirmModal } from "./ConfirmModal";
 import { SettingsModal } from "./SettingsModal";
-import { getCompanionName } from "../screens/CompanionsScreen";
-import { IconCaption } from "./IconCaption";
+import { StrokedText } from "./StrokedText";
+import { NineSlice } from "./NineSlice";
 import type { GameState } from "../types";
 import { t } from "../i18n";
 
@@ -20,7 +18,6 @@ import { t } from "../i18n";
 const FRAME_WIDTH = 430;
 const HEADER_PADDING = 12;
 const DESIGN_ROW = FRAME_WIDTH - HEADER_PADDING * 2;
-const PROFILE_WIDTH = 158;
 
 export function GameHeader({
   state,
@@ -34,7 +31,6 @@ export function GameHeader({
   onUnlockAllOutfits,
   onOpenLoopBox,
   onOpenShop,
-  onOpenStats,
   onReplayTutorial,
   onOpenComics,
   onUnlockAllComics,
@@ -52,11 +48,10 @@ export function GameHeader({
   onUnlockAllOutfits: () => void;
   onOpenLoopBox: () => void;
   onOpenShop: () => void;
-  onOpenStats: () => void;
   onReplayTutorial: () => void;
   onOpenComics: () => void;
   onUnlockAllComics: () => void;
-  onOpenPage: (page: "guide" | "backup" | "credits") => void;
+  onOpenPage: (page: "stats" | "guide" | "backup" | "credits") => void;
   onOpenWhatsNew: () => void;
 }) {
   const { width: screenWidth } = useWindowDimensions();
@@ -67,36 +62,25 @@ export function GameHeader({
   return (
     <View style={styles.header}>
       <View style={styles.statusRow}>
-        <Pressable onPress={onOpenStats} accessibilityRole="button" accessibilityLabel={t("통계 보기", "View Stats")} style={({ pressed }) => [pressed && styles.pressed]}>
-          <Panel slice={headerKit.profile} scale={0.74 * fit} style={[styles.profile, { width: PROFILE_WIDTH * fit, height: 50 * fit }]}>
-            <View style={[styles.avatar, { width: 50 * fit, height: 50 * fit }]}>
-              <Image source={frameImages.ringGold} style={[styles.avatarRing, { width: 50 * fit, height: 50 * fit }]} />
-              <Image source={navIcons.companions} style={{ width: 36 * fit, height: 36 * fit }} />
-            </View>
-            <View style={styles.profileCopy}>
-              <View style={styles.nameRow}>
-                <Text style={styles.levelText}>Lv.{formatGameNumber(state.level)}</Text>
-                <Text style={styles.nickname} numberOfLines={1}>{getCompanionName(state.equippedOutfit, state)}</Text>
-              </View>
-              <ProgressBar
-                progress={(state.experience / getExpToLevel(state.level)) * 100}
-                height={13}
-                label={`${formatGameNumber(state.experience)} / ${formatGameNumber(getExpToLevel(state.level))}`}
-              />
-            </View>
-          </Panel>
-        </Pressable>
-        <View style={styles.statusRight}>
-          <ResourceBar gold={state.gold} gems={state.gems} onOpenShop={onOpenShop} width={Math.round(CHIP_WIDTH * fit)} />
-          <Pressable
+        {/* Gold and gems on the left, the settings gear on the right. */}
+        <ResourceBar gold={state.gold} gems={state.gems} onOpenShop={onOpenShop} width={Math.round(CHIP_WIDTH * fit)} />
+        {/* The level, in its tier's frame, beside the settings gear. */}
+        <View style={styles.rightGroup}>
+          <LevelBadge level={state.level} pillHeight={26.4 * fit} />
+        <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("설정", "Settings")}
             onPress={() => setSettingsOpen(true)}
             hitSlop={6}
-            style={({ pressed }) => [styles.iconButton, { width: 36 * fit }, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.gearButton, { width: 36 * fit }, pressed && styles.pressed]}
           >
-            <Image source={icons.settingsGear} style={[styles.headerIcon, { width: 34 * fit, height: 34 * fit }]} />
-            <IconCaption size={12} offset={-9}>{t("설정", "Settings")}</IconCaption>
+            {/* Icon and caption stacked as one block (the caption tucked up over the icon's
+                foot, at the bag button's caption size), so the row centres the pair — not
+                the icon alone — on the gold/gem chips. */}
+            <Image source={icons.settingsGear} style={{ width: 27 * fit, height: 27 * fit }} />
+            <StrokedText style={styles.gearCaption} strokeColor={colors.line} strokeWidth={1.6}>
+              {t("설정", "Settings")}
+            </StrokedText>
           </Pressable>
         </View>
       </View>
@@ -141,20 +125,60 @@ export function GameHeader({
   );
 }
 
+// Which frame a level wears: a new one from each of these levels on (the last one keeps going).
+const LEVEL_FRAME_TIERS = [1, 50, 100, 200, 300, 500, 1000];
+
+// Sized by its cream pill (the same height on every tier) and stretched sideways to a set
+// inner width; the box is the pill itself, so the header row centres the pill — not the
+// ornament reaching above it — on the gold/gem chips.
+const LEVEL_PILL_INNER = 46;
+// The level's ink per tier, picked from each frame's ornament (leaf green, silver wing, gold,
+// amethyst, royal red, blue gem, rainbow violet).
+const LEVEL_TIER_INK = ["#3f7a23", "#6b6a86", "#b8730a", "#7a35b8", "#b8261e", "#1f5fb8", "#a0409a"];
+
+function LevelBadge({ level, pillHeight }: { level: number; pillHeight: number }) {
+  let tier = 0;
+  LEVEL_FRAME_TIERS.forEach((from, index) => {
+    if (level >= from) tier = index;
+  });
+  const frame = levelFrames[tier];
+  const [left, top, right, bottom] = frame.pill;
+  const scale = pillHeight / ((bottom - top) * frame.height);
+  const height = frame.height * scale;
+  const radius = ((bottom - top) * frame.height) / 2;
+  const capLeft = left * frame.width + radius;
+  const capRight = frame.width - (right * frame.width - radius);
+  const stretch = Math.max(0, LEVEL_PILL_INNER * (pillHeight / 26.4) - (right - left) * frame.width * scale);
+  const width = frame.width * scale + stretch;
+  const rows = Math.floor(frame.height * 0.47);
+  const slice = { source: frame.source, width: frame.width, height: frame.height, insets: [rows, Math.ceil(capRight), rows, Math.ceil(capLeft)] as [number, number, number, number] };
+  const value = formatGameNumber(level);
+  return (
+    <View style={{ width, height: pillHeight }} accessible accessibilityLabel={t(`레벨 ${level}`, `Level ${level}`)}>
+      <View style={{ position: "absolute", left: 0, top: -top * height, width, height }}>
+        <NineSlice slice={slice} scale={scale} />
+      </View>
+      {/* Nudged down a touch: the font's glyphs ride high in their line box, so a plainly
+          centred number looked lifted off the pill's middle. */}
+      <View style={[styles.levelPill, { left: left * frame.width * scale, width: (right - left) * frame.width * scale + stretch, height: pillHeight, paddingTop: pillHeight * 0.12 }]}>
+        {/* Chunky and compact: a small "Lv" tucked against a fat, tightly set number. */}
+        <Text style={[styles.levelLabel, { color: LEVEL_TIER_INK[tier] }]}>Lv</Text>
+        <Text style={[styles.levelValue, value.length > 4 && styles.levelValueLong, { color: LEVEL_TIER_INK[tier] }]}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  header: { paddingTop: 10, paddingHorizontal: 12, paddingBottom: 8 },
-  iconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  // Above the page below it, so the level bubble can hang over the content.
+  header: { paddingTop: 2, paddingHorizontal: 12, paddingBottom: 6, zIndex: 10 },
+  rightGroup: { flexDirection: "row", alignItems: "center", gap: 4 },
+  levelPill: { position: "absolute", top: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 0 },
+  levelLabel: { marginTop: 3, fontSize: 9, letterSpacing: -0.3, fontWeight: "900", fontFamily: fonts.bold, color: colors.green },
+  levelValue: { fontSize: 15, lineHeight: 17, letterSpacing: -0.8, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
+  levelValueLong: { fontSize: 13, letterSpacing: -0.9 },
+  gearButton: { alignItems: "center", justifyContent: "center" },
+  gearCaption: { marginTop: -7, fontSize: 11, fontWeight: "900", fontFamily: fonts.bold, color: colors.cream },
   pressed: { transform: [{ scale: 0.92 }] },
-  headerIcon: { width: 34, height: 34 },
-  statusRight: { flexDirection: "row", alignItems: "center", gap: 4 },
   statusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
-  // Width is set inline from PROFILE_WIDTH, scaled to the screen.
-  profile: { height: 50, flexDirection: "row", alignItems: "center", paddingRight: 14, minWidth: 0 },
-  // Sits over the socket baked into the pill's left end.
-  avatar: { width: 50, height: 50, alignItems: "center", justifyContent: "center" },
-  avatarRing: { position: "absolute", width: 50, height: 50 },
-  profileCopy: { flex: 1, minWidth: 0, marginLeft: 4, gap: 2 },
-  nameRow: { flexDirection: "row", alignItems: "baseline", gap: 4 },
-  levelText: { fontSize: 12, fontWeight: "900", fontFamily: fonts.bold, color: colors.green },
-  nickname: { flexShrink: 1, fontSize: 12, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
 });

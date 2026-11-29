@@ -337,6 +337,7 @@ export function BattleScene({
   onContinueStage,
   battleSpeed = 1,
   stageLabel,
+  loopLabel,
   stageKills,
   onOpenMap,
   outfit,
@@ -420,6 +421,8 @@ export function BattleScene({
   // How fast the fight runs (2x boost and attack-speed buffs) — paces 마녀기니's bolts.
   battleSpeed?: number;
   stageLabel: string;
+  // "2회차" — shown as a tag after the stage name (like the map's).
+  loopLabel?: string;
   stageKills: number;
   onOpenMap: () => void;
   outfit: Outfit;
@@ -752,6 +755,11 @@ export function BattleScene({
                 <StrokedText style={styles.stageBarTitle} strokeColor={colors.line} strokeWidth={1.5}>
                   {stageLabel}
                 </StrokedText>
+                {loopLabel ? (
+                  <View style={styles.loopTag}>
+                    <StrokedText style={styles.loopTagText} strokeColor={colors.line} strokeWidth={1}>{loopLabel}</StrokedText>
+                  </View>
+                ) : null}
               </View>
               <ProgressBar
                 progress={boss ? bossTimeProgress : stageProgress}
@@ -1611,10 +1619,12 @@ const styles = StyleSheet.create({
   },
   unlockText: { fontSize: 15, fontWeight: "900", fontFamily: fonts.bold, color: "#ffe9a3" },
   // Runs edge to edge across the screen; only its top and bottom keep the dark rim.
+  // Flush under the header's dark band (no strip of page colour between them).
   scene: {
-    marginTop: 10,
-    marginBottom: 8,
-    borderTopWidth: 3,
+    marginTop: 0,
+    marginBottom: 4,
+    // No top edge: the header's dark band runs straight into the stage bar's shade.
+    borderTopWidth: 0,
     borderBottomWidth: 3,
     borderColor: colors.line,
     overflow: "hidden",
@@ -1638,6 +1648,8 @@ const styles = StyleSheet.create({
   },
   stageBarInfo: { flex: 1, alignItems: "center" },
   stageTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  loopTag: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 8, backgroundColor: colors.green, borderWidth: 1.5, borderColor: colors.line },
+  loopTagText: { fontSize: 12, fontWeight: "900", fontFamily: fonts.bold, color: colors.cream },
   autoDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.line },
   stageBarTitle: { color: colors.cream, fontSize: 19, fontWeight: "900", fontFamily: fonts.bold, letterSpacing: -0.3 },
   stageBarTrack: { width: "100%", marginTop: 4 },

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Platform, ScrollView, StatusBar, StyleSheet, View } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { APP_MAX_WIDTH, colors } from "./theme";
 import { FIRST_CLEAR_AD_GEMS, LOOT_COIN_GAP_MS, LOOT_COINS, LOOT_FLIGHT_MS, useGameState } from "./state/useGameState";
 import { GameHeader } from "./components/GameHeader";
@@ -51,7 +51,9 @@ import { getStatLevel, getUpgradeCost } from "./state/gameMath";
 import { MiniGuide } from "./components/MiniGuide";
 import { AttendanceModal } from "./components/AttendanceModal";
 import { getSkill } from "./state/skills";
-import { uiImages } from "./assets";
+import { food, icons, kit, uiImages } from "./assets";
+import { NineSlice } from "./components/NineSlice";
+import { ReturnPill } from "./components/ReturnPill";
 import type { GameState, Tab } from "./types";
 import { t } from "./i18n";
 
@@ -79,6 +81,17 @@ const TAB_PARENT: Partial<Record<Tab, Tab>> = {
 
 // `onRestoreSave`: replaces the whole save with a backup's and restarts the game on it (App
 // owns that, since this screen has to unmount for it).
+// One step of the back pill's trail: the page to return to (and how it looked).
+type ReturnOrigin = {
+  tab: Tab;
+  label: string;
+  icon: number;
+  lab?: boolean; // the lab modal, over the battle page
+  view?: "codex" | "monsters"; // the bag's ingredient codex / the map's monster codex
+  kitchenQuery?: string | null; // the kitchen's search when it was left
+  ingredient?: string | null; // the ingredient codex's search when it was left
+};
+
 export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState) => void }) {
   // Declared ahead of useGameState so it can tell that hook to pause battle while a comic
   // (a real cutscene — full-screen, has to be read/dismissed) is up; this is
@@ -108,16 +121,34 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
 
   // A dish 일일 의뢰 sent the player to cook: the kitchen opens searched to it. Any ordinary
   // tab change clears it, so the next normal visit opens unfiltered.
+  const insets = useSafeAreaInsets();
   const [kitchenQuery, setKitchenQuery] = useState<string | null>(null);
+  const kitchenQueryRef = useRef<string | null>(null);
+  useEffect(() => {
+    kitchenQueryRef.current = kitchenQuery;
+  }, [kitchenQuery]);
+  // A sub-view the back pill reopens (the bag's codex, the map's monster codex), read once.
+  const [openView, setOpenView] = useState<"codex" | "monsters" | null>(null);
   const onSelectTab = useCallback(
     (selectedTab: Tab) => {
       setKitchenQuery(null);
+      setOpenView(null);
       setState((previous) => ({ ...previous, selectedTab }));
     },
     [setState],
   );
-  const openKitchenFor = (recipeName: string) => {
+  // Where a tag jump came from, for the floating "back" pill (ReturnPill): the page to go
+  // back to, and whether that was the lab (a modal over the battle page).
+  // A stack, so two jumps in a row (일일 의뢰 → 요리 → 식재료 도감) step back one at a time;
+  // each entry also carries the search it had, so going back lands on the filtered page.
+  const [returnStack, setReturnStack] = useState<ReturnOrigin[]>([]);
+  const returnTo = returnStack.length > 0 ? returnStack[returnStack.length - 1] : null;
+  // The ingredient the codex was last opened searched to, for an entry pushed from the codex.
+  const codexQuery = useRef<string | null>(null);
+  const pushReturn = (origin: ReturnOrigin) => setReturnStack((stack) => [...stack.slice(-7), origin]);
+  const openKitchenFor = (recipeName: string, from?: ReturnOrigin) => {
     setKitchenQuery(recipeName);
+    if (from) pushReturn(from);
     setState((previous) => ({ ...previous, selectedTab: "kitchen" }));
   };
   // An ingredient tapped somewhere in cooking (a recipe card, its "i" info) — jumps straight to
@@ -127,6 +158,8 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
   const openIngredientCodex = useCallback(
     (name: string) => {
       setIngredientFocus(name);
+      codexQuery.current = name;
+      pushReturn({ tab: "kitchen", label: "요리", icon: food.cookPot, kitchenQuery: kitchenQueryRef.current });
       onSelectTab("inventory");
     },
     [onSelectTab],
@@ -385,8 +418,13 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
             onSell={game.sellIngredient}
             focusItemName={ingredientFocus}
             onFocusHandled={() => setIngredientFocus(null)}
+            openCodex={openView === "codex"}
             reachedStage={state.highestStageNumber ?? state.stageNumber}
-            onGoStage={game.selectStage}
+            onGoStage={(stage) => {
+              // The bag is reached from the battle row, not the nav: offer the way back.
+              pushReturn({ tab: "inventory", label: "식재료 도감", icon: icons.codexIngredient, view: "codex", ingredient: codexQuery.current });
+              game.selectStage(stage);
+            }}
           />
         );
       case "skills":
@@ -437,7 +475,7 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
             priceStage={priceStage}
             onBack={() => onSelectTab("battle")}
             onDeliver={game.deliverDailyOrder}
-            onFindDish={openKitchenFor}
+            onFindDish={(recipeName) => openKitchenFor(recipeName, { tab: "daily", label: "일일 의뢰", icon: icons.dailyNew })}
             header={headerElement}
           />
         );
@@ -471,6 +509,12 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
             stageNumber={state.stageNumber}
             highestStageNumber={state.highestStageNumber ?? state.stageNumber}
             onSelectStage={game.selectStage}
+            onGoStageFromCodex={(stage) => {
+              // The codex sits behind the map's toggle, not the nav: offer the way back.
+              pushReturn({ tab: "milestone", label: "몬스터 도감", icon: icons.codexMonster, view: "monsters" });
+              game.selectStage(stage);
+            }}
+            initialView={openView === "monsters" ? "monsters" : undefined}
             seenStage={state.mapSeenStage}
             onSeen={(mapSeenStage) => setState((previous) => ({ ...previous, mapSeenStage }))}
             onOpenComics={() => onSelectTab("comics")}
@@ -512,7 +556,6 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
         onUnlockAllOutfits={game.cheatUnlockAllOutfits}
         onOpenLoopBox={game.forceOpenLoopBox}
         onOpenShop={() => onSelectTab("shop")}
-        onOpenStats={() => onSelectTab("stats")}
         onReplayTutorial={() => setState((previous) => ({ ...previous, selectedTab: "battle", tutorialDone: false }))}
         onOpenComics={() => onSelectTab("comics")}
         onUnlockAllComics={() => setState((previous) => ({ ...previous, allComicsUnlocked: true, selectedTab: "comics" }))}
@@ -523,12 +566,26 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
 
   return (
     <View style={styles.shell}>
-      <StatusBar barStyle="light-content" />
+      {/* Dark clock/battery over the battle page's cream band, light everywhere else. */}
+      <StatusBar barStyle={state.selectedTab === "battle" ? "dark-content" : "light-content"} />
       {/* Only the top inset is padded here: the bottom nav runs down into the home-indicator
           area itself (see BottomNavigation), so no strip of bare background shows under it. */}
       <SafeAreaView style={styles.frame} edges={["top"]}>
+
         {/* 일일 의뢰 draws the header inside its own page, over the restaurant (see below). */}
-        {state.selectedTab !== "daily" && headerElement}
+        {state.selectedTab !== "daily" && (
+          <View style={state.selectedTab === "battle" && [styles.battleHeader, styles.battleHeaderWrap]}>
+            {/* On the battle page the gold/gem strip sits on the bottom nav's panel turned upside
+                down: oversized so its top and sides run off past the clock and screen edges, only
+                its rim showing along the bottom. */}
+            {state.selectedTab === "battle" && (
+              <View style={[styles.battleHeaderPanel, { top: -(insets.top + 18) }]} pointerEvents="none">
+                <NineSlice slice={kit.panelLarge} scale={0.45} />
+              </View>
+            )}
+            {headerElement}
+          </View>
+        )}
         {/* The map scrolls itself, to keep its heading pinned on top (MilestoneScreen). */}
         {state.selectedTab === "milestone" ? (
           <View key={state.selectedTab} style={styles.content}>
@@ -546,6 +603,28 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
           >
             {renderContent()}
           </ScrollView>
+        )}
+        {/* The way back after a tag jump, until used, dismissed, or the page is reached anyway. */}
+        {returnTo && !(state.selectedTab === returnTo.tab && (!returnTo.lab || labOpen)) && (
+          <View style={styles.returnSlot} pointerEvents="box-none">
+            <ReturnPill
+              icon={returnTo.icon}
+              label={returnTo.label}
+              onReturn={() => {
+                const target = returnTo;
+                setReturnStack((stack) => stack.slice(0, -1));
+                onSelectTab(target.tab);
+                setOpenView(target.view ?? null);
+                if (target.kitchenQuery) setKitchenQuery(target.kitchenQuery);
+                if (target.ingredient) {
+                  setIngredientFocus(target.ingredient);
+                  codexQuery.current = target.ingredient;
+                }
+                if (target.lab) setLabOpen(true);
+              }}
+              onDismiss={() => setReturnStack([])}
+            />
+          </View>
         )}
         <BottomNavigation selected={state.selectedTab} onSelect={onSelectTab} badges={{ kitchen: newRecipeOffer }} />
         {exitConfirmOpen && (
@@ -577,7 +656,7 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
             onStartResearch={startResearch}
             onFindDish={(recipeName) => {
               setLabOpen(false);
-              openKitchenFor(recipeName);
+              openKitchenFor(recipeName, { tab: "battle", label: "연구소", icon: icons.lab, lab: true });
             }}
           />
         )}
@@ -786,9 +865,16 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
 
 const styles = StyleSheet.create({
   shell: { flex: 1, backgroundColor: colors.appBackground },
-  // Matches every screen's own page background (#e8dcc4) so the header strip behind it
+  // Matches every screen's own page background (colors.page) so the header strip behind it
   // doesn't show as a lighter seam above the content.
-  frame: { flex: 1, maxWidth: APP_MAX_WIDTH, width: "100%", alignSelf: "center", backgroundColor: "#e8dcc4" },
+  // Zero-height row right above the bottom nav that the return pill hangs up from.
+  returnSlot: { height: 0, zIndex: 40 },
+  // The stage bar's darkest shade, so the header band and the battle scene below read as one.
+  battleHeader: {},
+  battleHeaderPanel: { position: "absolute", bottom: 0, left: -16, right: -16, transform: [{ rotate: "180deg" }] },
+  // Its lower rim stays on top of the battle scene (whose own dark top shade would hide it).
+  battleHeaderWrap: { zIndex: 5 },
+  frame: { flex: 1, maxWidth: APP_MAX_WIDTH, width: "100%", alignSelf: "center", backgroundColor: colors.page },
   content: { flex: 1 },
   contentContainer: { flexGrow: 1, paddingBottom: 12 },
 });

@@ -197,7 +197,7 @@ function GroceryCard({ name, price, owned, gold, onBuy }: { name: string; price:
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
   tabScroll: { marginBottom: 6, marginHorizontal: -12 },
   tabs: { gap: 4, paddingHorizontal: 14 },
   // Matches the tab art's ~3:2 shape; the label sits on the upper flap, above the fold.

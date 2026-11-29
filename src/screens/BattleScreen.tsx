@@ -100,8 +100,9 @@ export function BattleScreen({ game }: { game: UseGameState }) {
               ? `${stageLabel} · ${t("보스", "Boss")}`
               : game.displayMiniBoss
                 ? `${stageLabel} · ${game.displayGolden ? t("황금 ", "Golden ") : ""}${t("중간 보스", "Mid-Boss")}`
-                : stageLabel) + ` · ${t(`${loopNumber}회차`, `Loop ${loopNumber}`)}`
+                : stageLabel)
         }
+        loopLabel={t(`${loopNumber}회차`, `Loop ${loopNumber}`)}
         stageKills={state.stageKills}
         onOpenMap={() => game.setState((previous) => ({ ...previous, selectedTab: "milestone" }))}
         outfit={state.equippedOutfit}

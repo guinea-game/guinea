@@ -126,7 +126,7 @@ export function BackupScreen({ state, onRestore }: { state: GameState; onRestore
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25, gap: 12 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25, gap: 12 },
   card: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 17 },
   cardTitle: { fontSize: 16, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
   cardText: { fontFamily: fonts.light, letterSpacing: -0.36, marginTop: 4, fontSize: 12, color: colors.brown, lineHeight: 16 },

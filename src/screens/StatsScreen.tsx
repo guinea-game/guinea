@@ -151,7 +151,7 @@ export function StatsScreen({ state }: { state: GameState }) {
 
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
   hero: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 12, gap: 10 },
   heroSprite: { width: 100, height: 100, alignItems: "center", justifyContent: "flex-end" },
   heroCopy: { flex: 1, gap: 3 },

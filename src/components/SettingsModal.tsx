@@ -50,7 +50,7 @@ export function SettingsModal({
   onUnlockAllComics: () => void;
   onResetRequest: () => void;
   // Full pages opened from here (guide / backup / credits) and the update list.
-  onOpenPage: (page: "guide" | "backup" | "credits") => void;
+  onOpenPage: (page: "stats" | "guide" | "backup" | "credits") => void;
   onOpenWhatsNew: () => void;
   onClose: () => void;
 }) {
@@ -154,6 +154,7 @@ export function SettingsModal({
           <View style={styles.list}>
             {(
               [
+                ["stats", t("기니의 발자취", "Gini's Footprints")],
                 ["guide", t("게임 가이드", "Game Guide")],
                 ["backup", t("세이브 백업", "Save Backup")],
                 ["credits", t("크레딧", "Credits")],

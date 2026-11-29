@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
   tab: { minWidth: 58, minHeight: 38, paddingHorizontal: 10 },
   tabText: { fontSize: 13 },
   emptyTab: { marginTop: 4, marginBottom: 12, fontFamily: fonts.light, letterSpacing: -0.42, fontSize: 14, color: colors.brown, textAlign: "center" },
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
   headingRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   heading: { flex: 1 },
   shopButtons: { marginTop: 8, flexDirection: "row", gap: 5 },

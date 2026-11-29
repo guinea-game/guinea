@@ -166,7 +166,7 @@ export function GuideScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
   list: { gap: 8 },
   card: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 15 },
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

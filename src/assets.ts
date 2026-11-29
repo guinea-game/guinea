@@ -1576,6 +1576,19 @@ export const panelArt = [
   require("../assets/panels/panel-28.webp"),
 ];
 
+// The header's level badge, one frame per level tier (leaf → white wing → gold wing →
+// amethyst → royal red → blue gem → rainbow; tiers in GameHeader's LEVEL_FRAME_TIERS). `pill`
+// is the cream body's box as fractions of the art (left, top, right, bottom), where "Lv.N" sits.
+export const levelFrames: { source: number; width: number; height: number; pill: [number, number, number, number] }[] = [
+  { source: require("../assets/level/level-frame-1.webp"), width: 302, height: 140, pill: [0.063, 0.15, 0.695, 0.893] },
+  { source: require("../assets/level/level-frame-2.webp"), width: 302, height: 142, pill: [0.066, 0.148, 0.692, 0.901] },
+  { source: require("../assets/level/level-frame-3.webp"), width: 297, height: 145, pill: [0.071, 0.186, 0.694, 0.91] },
+  { source: require("../assets/level/level-frame-4.webp"), width: 319, height: 151, pill: [0.063, 0.2, 0.665, 0.914] },
+  { source: require("../assets/level/level-frame-5.webp"), width: 335, height: 161, pill: [0.057, 0.18, 0.672, 0.845] },
+  { source: require("../assets/level/level-frame-6.webp"), width: 348, height: 172, pill: [0.06, 0.186, 0.652, 0.808] },
+  { source: require("../assets/level/level-frame-7.webp"), width: 374, height: 172, pill: [0.056, 0.186, 0.575, 0.808] },
+];
+
 // Every modal's outer frame (see ModalFrame): the gold-trimmed parchment frame, and its
 // diamond gem laid on top-centre separately so stretching the frame never stretches it.
 export const modalKit = {

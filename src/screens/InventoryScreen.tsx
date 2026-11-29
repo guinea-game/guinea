@@ -38,6 +38,7 @@ export function InventoryScreen({
   onSell,
   focusItemName,
   onFocusHandled,
+  openCodex,
   reachedStage,
   onGoStage,
 }: {
@@ -65,6 +66,8 @@ export function InventoryScreen({
   // on this mount, then cleared by the caller so a plain "가방" tap later opens normally.
   focusItemName?: string | null;
   onFocusHandled?: () => void;
+  // Opens straight on the codex (returning to it via the back pill).
+  openCodex?: boolean;
   // For the codex's 얻는 곳 pills: how far the player has got, and going to a stage.
   reachedStage: number;
   onGoStage: (stage: number) => void;
@@ -94,7 +97,7 @@ export function InventoryScreen({
   const padded = Math.ceil((visible.length + empties) / COLUMNS) * COLUMNS - visible.length;
   const cells = [...visible, ...Array.from({ length: Math.min(capacity - used, padded) }, () => null)];
 
-  const [codex, setCodex] = useState(!!focusItemName);
+  const [codex, setCodex] = useState(!!focusItemName || !!openCodex);
   useEffect(() => {
     if (focusItemName) onFocusHandled?.();
     // Runs once, on mount — the prop is only ever meant to steer this one arrival.
@@ -310,7 +313,7 @@ const styles = StyleSheet.create({
   toggle: { marginTop: 4 },
   togglePressed: { transform: [{ scale: 0.92 }] },
   toggleIcon: { width: 46, height: 46 },
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
   summary: {
     marginTop: -7,
     marginBottom: 11,

@@ -1,6 +1,8 @@
 export const colors = {
   ink: "#382d25",
   paper: "#f5edda",
+  // Every page's background (and the header strip behind it): the lighter paper tone.
+  page: "#f5edda",
   cream: "#fff9e9",
   brown: "#74523a",
   green: "#667957",

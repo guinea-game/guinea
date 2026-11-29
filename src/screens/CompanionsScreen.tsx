@@ -686,7 +686,7 @@ export function CompanionsScreen({
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
   previewFrame: { padding: 11, marginBottom: 12 },
   preview: { height: 170, flexDirection: "row", alignItems: "center", overflow: "hidden", borderRadius: 4 },
   // Pinned to the bottom so the forest floor sits under the companion's feet.

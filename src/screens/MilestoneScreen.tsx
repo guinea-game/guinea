@@ -44,6 +44,8 @@ export function MilestoneScreen({
   stageNumber,
   highestStageNumber,
   onSelectStage,
+  onGoStageFromCodex,
+  initialView,
   seenStage,
   onSeen,
   onOpenComics,
@@ -65,13 +67,17 @@ export function MilestoneScreen({
   // Furthest stage ever reached: monsters already met stay in the codex.
   codexStageNumber: number;
   onSelectStage: (stageNumber: number) => void;
+  // A monster story's stage tag (so the back pill can return to the codex), and which view
+  // to open on.
+  onGoStageFromCodex: (stageNumber: number) => void;
+  initialView?: Page;
   // Which stars' gems were already collected, and collecting a stage's waiting ones.
   stageStarsClaimed: Record<string, number> | undefined;
   onClaimStars: (stage: number) => void;
   // loopsCompleted starts at 0 (the first time through) — the map's title counts from 1.
   loopsCompleted: number | undefined;
 }) {
-  const [view, setView] = useState<Page>("map");
+  const [view, setView] = useState<Page>(initialView ?? "map");
   // The stage whose three challenges are open in the "i" popup.
   const [starInfo, setStarInfo] = useState<number | null>(null);
   const headings = getHeadings((loopsCompleted ?? 0) + 1);
@@ -156,7 +162,7 @@ export function MilestoneScreen({
       </View>
       <View style={styles.body}>
       {view === "monsters" ? (
-        <MonsterCodex highestStageNumber={codexStageNumber} reachedStage={highestStageNumber} onGoStage={onSelectStage} />
+        <MonsterCodex highestStageNumber={codexStageNumber} reachedStage={highestStageNumber} onGoStage={onGoStageFromCodex} />
       ) : (
       <View
         style={styles.list}
@@ -181,6 +187,15 @@ export function MilestoneScreen({
                   : undefined
               }
             >
+              {/* The whole card is the "go there" button for a reached stage (the "i" inside
+                  keeps its own tap); the stage being fought and locked ones don't move. */}
+              <Pressable
+                disabled={!unlocked || current}
+                onPress={() => onSelectStage(index)}
+                accessibilityRole="button"
+                accessibilityLabel={unlocked && !current ? t(`${stage.area}(으)로 이동`, `Go to ${t(stage.area)}`) : undefined}
+                style={({ pressed }) => [pressed && styles.cardPressed]}
+              >
               <Panel slice={unlocked ? kit.panel : kit.inset} style={styles.card}>
                 <StageBadge current={current} drop={index === newStage}>
                   <View style={[styles.badge, !unlocked && styles.badgeLocked]}>
@@ -205,18 +220,12 @@ export function MilestoneScreen({
                     reached take a plain "이동 ›" in the bottom-right corner. */}
                 {!unlocked && <Image source={icons.key} style={styles.lockIcon} accessibilityLabel={t("잠김", "Locked")} />}
                 {unlocked && !current && (
-                  <Pressable
-                    onPress={() => onSelectStage(index)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t(`${stage.area}(으)로 이동`, `Go to ${t(stage.area)}`)}
-                    hitSlop={10}
-                    style={({ pressed }) => [styles.moveLink, pressed && styles.togglePressed]}
-                  >
+                  <View style={styles.moveLink} pointerEvents="none">
                     <Text style={styles.moveLinkText}>{t("이동", "Go")}</Text>
                     <Svg width={10} height={14} viewBox="0 0 10 14">
                       <Polyline points="2.5,2 7.5,7 2.5,12" fill="none" stroke={colors.green} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
                     </Svg>
-                  </Pressable>
+                  </View>
                 )}
                 {/* Its challenges and monsters, in the card's top-right corner like the kitchen's. */}
                 {unlocked && (
@@ -227,8 +236,8 @@ export function MilestoneScreen({
                     hitSlop={8}
                     style={({ pressed }) => [styles.infoButton, pressed && styles.togglePressed]}
                   >
-                    {/* With star gems waiting it's a filled button, so it reads as "tap me" rather
-                        than a faint, disabled-looking ring. */}
+                    {/* With star gems waiting it turns bold and bright, so it reads as "tap me"
+                        rather than a faint, disabled-looking ring. */}
                     <View style={[styles.infoRing, getUnclaimedStars({ stageStars, stageStarsClaimed }, index) !== 0 && styles.infoRingReady]}>
                       <Text style={[styles.infoText, getUnclaimedStars({ stageStars, stageStarsClaimed }, index) !== 0 && styles.infoTextReady]}>i</Text>
                     </View>
@@ -240,6 +249,7 @@ export function MilestoneScreen({
                   <Image source={kitImages.dotRed} style={styles.cardDot} accessibilityLabel={t("받을 별 보상 있음", "Star reward waiting")} />
                 )}
               </Panel>
+              </Pressable>
               {!isLast && <TrailPath locked={index >= highestStageNumber} draw={index + 1 === newStage} />}
             </View>
           );
@@ -413,7 +423,7 @@ const CARD_PAD_BOTTOM = 16;
 
 const styles = StyleSheet.create({
   pathSlot: { height: PATH_GAP, zIndex: 0 },
-  headingRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingHorizontal: 16, paddingTop: 20, backgroundColor: "#e8dcc4" },
+  headingRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingHorizontal: 16, paddingTop: 20, backgroundColor: colors.page },
   // Leaves room on the right for the two corner icons.
   heading: { flex: 1, paddingRight: 128 },
   // Pinned to the heading's top-right corner (absolute, so the title's wrapping or the sticky
@@ -422,7 +432,7 @@ const styles = StyleSheet.create({
   toggle: {},
   togglePressed: { transform: [{ scale: 0.92 }] },
   toggleIcon: { width: 46, height: 46 },
-  scroller: { flex: 1, backgroundColor: "#e8dcc4" },
+  scroller: { flex: 1, backgroundColor: colors.page },
   page: { paddingBottom: 37 },
   // The pinned heading carries the page colour so the stages scroll under it, not through it.
   body: { paddingHorizontal: 16 },
@@ -433,9 +443,11 @@ const styles = StyleSheet.create({
   infoButton: { position: "absolute", top: CARD_PAD_TOP, right: CARD_PAD_X, zIndex: 2 },
   cardStrongLocked: { color: colors.muted },
   infoRing: { width: 19, height: 19, borderRadius: 10, borderWidth: 1.5, borderColor: "#b9a487", alignItems: "center", justifyContent: "center" },
-  infoRingReady: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.green },
-  infoTextReady: { fontSize: 13, lineHeight: 16, color: colors.cream },
+  // Star gems waiting: the same outline ring, just bold and bright (gold) instead of faint.
+  infoRingReady: { borderWidth: 2.5, borderColor: colors.gold },
+  infoTextReady: { fontSize: 13, color: colors.gold },
   cardDot: { position: "absolute", top: -5, right: -5, width: 18, height: 18, zIndex: 3 },
+  cardPressed: { transform: [{ scale: 0.98 }] },
   moveLink: { position: "absolute", right: CARD_PAD_X, bottom: CARD_PAD_BOTTOM, flexDirection: "row", alignItems: "center", gap: 3 },
   moveLinkText: { fontSize: 13, fontWeight: "900", fontFamily: fonts.bold, color: colors.green },
   claimLabel: { flexDirection: "row", alignItems: "center", gap: 4 },

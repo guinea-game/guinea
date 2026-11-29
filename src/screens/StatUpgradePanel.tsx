@@ -153,17 +153,18 @@ function StatRow({
 
 const styles = StyleSheet.create({
   panel: {
-    margin: 8,
+    marginTop: 2,
+    marginBottom: 6,
     marginHorizontal: 10,
     // Clear of the thick wood frame and its corner bolts.
     paddingHorizontal: 30,
-    paddingTop: 30,
-    paddingBottom: 32,
+    paddingTop: 26,
+    paddingBottom: 28,
   },
   panelCompact: {},
   heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 9 },
   headingCompact: { marginBottom: 7 },
-  kicker: { color: colors.green, fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5, marginBottom: 4 },
+  kicker: { color: colors.green, fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5, marginBottom: 2 },
   title: { fontSize: 22, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink },
   list: { gap: 6 },
   row: {

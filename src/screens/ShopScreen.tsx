@@ -182,7 +182,7 @@ export function ShopScreen({ game }: { game: UseGameState }) {
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: "#e8dcc4", paddingHorizontal: 16, paddingTop: 20, paddingBottom: 28 },
+  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 28 },
   // Matches ShopTopBar's title block (no back arrow — this shop is a bottom tab of its own).
   titleCopy: { marginBottom: 10 },
   kicker: { color: colors.red, fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5 },
