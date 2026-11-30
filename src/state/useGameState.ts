@@ -314,6 +314,15 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     setState((previous) => ({ ...previous, speedBoostUntil: startedAt + SPEED_BOOST_DURATION_MS }));
     setNow(startedAt);
   };
+  // 스테이지 반복 (a boss clear keeps you on the stage) — the same 15-minute ad boost as the
+  // speed one, run on wall-clock time too.
+  const repeatStageRemainingMs = state.repeatStageUntil ? Math.max(0, state.repeatStageUntil - now) : 0;
+  const watchAdForRepeatStage = () => {
+    if (repeatStageRemainingMs > 0) return;
+    const startedAt = Date.now();
+    setState((previous) => ({ ...previous, repeatStageUntil: startedAt + SPEED_BOOST_DURATION_MS }));
+    setNow(startedAt);
+  };
   const watchAdForBossBuff = () => {
     if (bossBuffRemainingMs > 0) return;
     const startedAt = Date.now();
@@ -736,7 +745,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     // stages: flags the ad to fire on continueStage's tap, not this instant. Skipped on the
     // same clear as firstClear (and naturally never on the last stage, which doesn't divide
     // evenly) so only one thing happens per clear.
-    if (boss && !firstClear && state.stageNumber < LAST_STAGE_NUMBER && (state.loopsCompleted ?? 0) > 0 && (state.stageNumber + 1) % STAGE_CLEAR_AD_STAGES === 0) {
+    if (boss && !firstClear && state.stageNumber < LAST_STAGE_NUMBER && (state.loopsCompleted ?? 0) > 0 && (state.stageNumber + 1) % STAGE_CLEAR_AD_STAGES === 0 && (state.repeatStageUntil ?? 0) <= Date.now()) {
       setStageClearAdPending(true);
     }
 
@@ -763,10 +772,13 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
       // nowhere new to walk into would. Saying 예 there is what actually loops it.
       const atLastStage = boss && previous.stageNumber >= LAST_STAGE_NUMBER;
       if (atLastStage) setLoopPrompt(true);
-      const stageNumber = boss && !atLastStage ? previous.stageNumber + 1 : previous.stageNumber;
+      const advancedStageNumber = boss && !atLastStage ? previous.stageNumber + 1 : previous.stageNumber;
+      // 스테이지 반복 (ad boost): the clear still opens the next stage, but you stay here.
+      const repeating = (previous.repeatStageUntil ?? 0) > Date.now();
+      const stageNumber = repeating ? previous.stageNumber : advancedStageNumber;
       const loopsCompleted = previous.loopsCompleted ?? 0;
       // Saves from before the milestone map have no record — what they're on is the floor.
-      const reachedStageNumber = Math.max(previous.highestStageNumber ?? previous.stageNumber, stageNumber);
+      const reachedStageNumber = Math.max(previous.highestStageNumber ?? previous.stageNumber, advancedStageNumber);
       const highestStageNumber = reachedStageNumber;
       const purchasedOutfits = syncStageUnlockedOutfits(reachedStageNumber, previous.purchasedOutfits);
       const starKey = String(previous.stageNumber);
@@ -803,7 +815,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         experience,
       };
     });
-  }, [boss, bossPhase, bossHasPhaseTwo, miniBoss, goldenMini, strayKind, state.stageKills, state.stageMiniBosses, state.bossKills, state.runSeed, state.stageNumber, state.inventory, state.bagExpansions, state.bossesCleared, state.highestStageNumber, state.loopsCompleted, state.purchasedOutfits, state.equippedOutfit, dropRate, vegetableDrop, seafoodDrop, dropDouble, bossDropSure, expBonus, startBossFight, state.giftKills, state.giftLootExplained, bossTimeLimitMs, state.buffSlots, state.stageStars, companionChefDropBoost, bagStackSize, labBossDoubleBonus, goldenChance, labBossTimeMs]);
+  }, [boss, bossPhase, bossHasPhaseTwo, miniBoss, goldenMini, strayKind, state.stageKills, state.stageMiniBosses, state.bossKills, state.runSeed, state.stageNumber, state.inventory, state.bagExpansions, state.bossesCleared, state.highestStageNumber, state.loopsCompleted, state.purchasedOutfits, state.equippedOutfit, dropRate, vegetableDrop, seafoodDrop, dropDouble, bossDropSure, expBonus, startBossFight, state.giftKills, state.giftLootExplained, bossTimeLimitMs, state.buffSlots, state.stageStars, state.repeatStageUntil, companionChefDropBoost, bagStackSize, labBossDoubleBonus, goldenChance, labBossTimeMs]);
 
   // The loop-4+ 기니상자 reveal (see loopBox below) holds the actual transition back a beat
   // so the box can be opened first; this is the part that was previously confirmLoopAdvance's
@@ -2027,6 +2039,8 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     battleSpeed,
     speedBoostRemainingMs,
     watchAdForSpeedBoost,
+    repeatStageRemainingMs,
+    watchAdForRepeatStage,
     bossBuffRemainingMs,
     watchAdForBossBuff,
     shopAdsLeft: { gems: Math.max(0, SHOP_ADS_PER_DAY - shopAdsUsed("gems")), gold: Math.max(0, SHOP_ADS_PER_DAY - shopAdsUsed("gold")) },

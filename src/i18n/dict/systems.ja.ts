@@ -174,6 +174,9 @@ export const SYSTEMS_DICT_JA: Record<string, string> = {
   "치명타 피해": "クリティカルダメージ",
   "치명타 확률": "クリティカル率",
   "골드 획득": "ゴールド獲得",
+  "치명타피해": "クリティカルダメージ",
+  "치명타확률": "クリティカル率",
+  "공격속도": "攻撃速度",
 
   // recipeTiers.ts RECIPE_TIERS labels
   "하급": "コモン",

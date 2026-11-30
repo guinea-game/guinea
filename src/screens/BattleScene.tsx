@@ -1618,15 +1618,15 @@ const styles = StyleSheet.create({
     zIndex: 12,
   },
   unlockText: { fontSize: 15, fontWeight: "900", fontFamily: fonts.bold, color: "#ffe9a3" },
-  // Runs edge to edge across the screen; only its top and bottom keep the dark rim.
-  // Flush under the header's dark band (no strip of page colour between them).
+  // A contained, rounded stage window gives the battle scene the same framed treatment as
+  // the rest of the game UI while keeping the backdrop and effects clipped to its corners.
   scene: {
-    marginTop: 0,
-    marginBottom: 4,
-    // No top edge: the header's dark band runs straight into the stage bar's shade.
-    borderTopWidth: 0,
-    borderBottomWidth: 3,
+    marginHorizontal: 10,
+    marginTop: 6,
+    marginBottom: 8,
+    borderWidth: 2,
     borderColor: colors.line,
+    borderRadius: 14,
     overflow: "hidden",
   },
   sky: { width: "100%", height: SKY_HEIGHT, overflow: "hidden" },

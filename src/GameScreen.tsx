@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Platform, ScrollView, StatusBar, StyleSheet, View } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { APP_MAX_WIDTH, colors } from "./theme";
 import { FIRST_CLEAR_AD_GEMS, LOOT_COIN_GAP_MS, LOOT_COINS, LOOT_FLIGHT_MS, useGameState } from "./state/useGameState";
 import { GameHeader } from "./components/GameHeader";
@@ -51,8 +51,7 @@ import { getStatLevel, getUpgradeCost } from "./state/gameMath";
 import { MiniGuide } from "./components/MiniGuide";
 import { AttendanceModal } from "./components/AttendanceModal";
 import { getSkill } from "./state/skills";
-import { food, icons, kit, uiImages } from "./assets";
-import { NineSlice } from "./components/NineSlice";
+import { food, icons, uiImages } from "./assets";
 import { ReturnPill } from "./components/ReturnPill";
 import type { GameState, Tab } from "./types";
 import { t } from "./i18n";
@@ -121,7 +120,6 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
 
   // A dish 일일 의뢰 sent the player to cook: the kitchen opens searched to it. Any ordinary
   // tab change clears it, so the next normal visit opens unfiltered.
-  const insets = useSafeAreaInsets();
   const [kitchenQuery, setKitchenQuery] = useState<string | null>(null);
   const kitchenQueryRef = useRef<string | null>(null);
   useEffect(() => {
@@ -575,14 +573,6 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
         {/* 일일 의뢰 draws the header inside its own page, over the restaurant (see below). */}
         {state.selectedTab !== "daily" && (
           <View style={state.selectedTab === "battle" && [styles.battleHeader, styles.battleHeaderWrap]}>
-            {/* On the battle page the gold/gem strip sits on the bottom nav's panel turned upside
-                down: oversized so its top and sides run off past the clock and screen edges, only
-                its rim showing along the bottom. */}
-            {state.selectedTab === "battle" && (
-              <View style={[styles.battleHeaderPanel, { top: -(insets.top + 18) }]} pointerEvents="none">
-                <NineSlice slice={kit.panelLarge} scale={0.45} />
-              </View>
-            )}
             {headerElement}
           </View>
         )}
@@ -869,10 +859,8 @@ const styles = StyleSheet.create({
   // doesn't show as a lighter seam above the content.
   // Zero-height row right above the bottom nav that the return pill hangs up from.
   returnSlot: { height: 0, zIndex: 40 },
-  // The stage bar's darkest shade, so the header band and the battle scene below read as one.
-  battleHeader: {},
-  battleHeaderPanel: { position: "absolute", bottom: 0, left: -16, right: -16, transform: [{ rotate: "180deg" }] },
-  // Its lower rim stays on top of the battle scene (whose own dark top shade would hide it).
+  // Match the page exactly, while the framed stage remains visually distinct below.
+  battleHeader: { backgroundColor: colors.page },
   battleHeaderWrap: { zIndex: 5 },
   frame: { flex: 1, maxWidth: APP_MAX_WIDTH, width: "100%", alignSelf: "center", backgroundColor: colors.page },
   content: { flex: 1 },

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DishPicker } from "../components/DishPicker";
-import { BattleActionsPanel } from "../components/BattleActionsPanel";
+import { BoostButtons, type BoostKind } from "../components/BoostButtons";
 import { BuffSlots } from "../components/BuffSlots";
 import { BattleMenu } from "../components/BattleMenu";
 import { SkillSlot } from "../components/SkillSlot";
@@ -53,7 +53,8 @@ export function BattleScreen({ game }: { game: UseGameState }) {
   const [pickingSlot, setPickingSlot] = useState<number | null>(null);
   // A locked food slot that was tapped: confirm the gem price (slots open in order).
   const [unlockingSlot, setUnlockingSlot] = useState<number | null>(null);
-  const [adModalOpen, setAdModalOpen] = useState(false);
+  // Which ad boost's ad prompt is open (공격속도 2배 / 스테이지 반복).
+  const [boostAd, setBoostAd] = useState<BoostKind | null>(null);
   const [bossBuffAdModalOpen, setBossBuffAdModalOpen] = useState(false);
 
   // The entrance banner shows once the boss sprite is actually up (displayBoss — not at the
@@ -227,15 +228,20 @@ export function BattleScreen({ game }: { game: UseGameState }) {
           }}
         />
       )}
-      {adModalOpen && (
+      {boostAd !== null && (
         <RewardedAdModal
-          message={t("대신 섭섭하지 않게 2배속 효과는 그대로 챙겨드릴게요.", "No worries — you'll still get the 2x speed boost.")}
-          claimLabel={t("2배속 받기", "Get 2x Speed")}
+          message={
+            boostAd === "speed"
+              ? t("대신 섭섭하지 않게 공격속도 2배 효과는 그대로 챙겨드릴게요.", "No worries — you'll still get the 2x attack speed.")
+              : t("대신 섭섭하지 않게 스테이지 반복 효과는 그대로 챙겨드릴게요.", "No worries — you'll still get stage repeat.")
+          }
+          claimLabel={boostAd === "speed" ? t("공격속도 2배 받기", "Get 2x Attack Speed") : t("스테이지 반복 받기", "Get Stage Repeat")}
           onClaim={() => {
-            game.watchAdForSpeedBoost();
-            setAdModalOpen(false);
+            if (boostAd === "speed") game.watchAdForSpeedBoost();
+            else game.watchAdForRepeatStage();
+            setBoostAd(null);
           }}
-          onCancel={() => setAdModalOpen(false)}
+          onCancel={() => setBoostAd(null)}
         />
       )}
       {bossBuffAdModalOpen && (
@@ -279,10 +285,9 @@ export function BattleScreen({ game }: { game: UseGameState }) {
           (["daily", "levelReward", "lab", "event"] as MenuPage[]).filter((page) => !isMenuPageUnlocked(state, page)).map((page) => [page, getMenuPageLockCaption(page)]),
         )}
         trailing={
-          <BattleActionsPanel
-            speedBoostActive={game.speedMultiplier > 1}
-            speedBoostRemainingMs={game.speedBoostRemainingMs}
-            onWatchAd={() => setAdModalOpen(true)}
+          <BoostButtons
+            remainingMs={{ speed: game.speedBoostRemainingMs, repeat: game.repeatStageRemainingMs }}
+            onWatchAd={setBoostAd}
           />
         }
       />

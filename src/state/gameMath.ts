@@ -12,7 +12,7 @@ export const statInfo: Record<StatKey, { label: string; mark: string; step: numb
   goldBonus: { label: "골드 획득", mark: "GOLD", step: 2.5, baseCost: 160 },
   // Bought with gems, not gold, at a flat baseCost per level — see getUpgradeCost's
   // attackSpeed special case and upgradeStat's currency branch.
-  attackSpeed: { label: "공속", mark: "SPD", step: 0.5, baseCost: 50 },
+  attackSpeed: { label: "공격속도", mark: "SPD", step: 0.5, baseCost: 50 },
 };
 
 // Stats bought with gems instead of gold (see upgradeStat and StatUpgradePanel).

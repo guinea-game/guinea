@@ -3,13 +3,15 @@ import { Image, StyleSheet, View } from "react-native";
 import { Text } from "../components/GameText";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { colors, fonts } from "../theme";
-import { frameKit, kit, panelSlices, statIcons, uiImages } from "../assets";
+import { creamSlices, statIcons, uiImages } from "../assets";
 import { GameButton } from "../components/GameButton";
 import { Panel } from "../components/NineSlice";
+import { StrokedText } from "../components/StrokedText";
 import { FloatText, useFlash, useHoldRepeat, useShake } from "../components/motion";
-import { applyUpgradeLevels, formatGameNumber, GEM_STATS, getStatLevel, getStatValue, getUpgradeQuote, statInfo } from "../state/gameMath";
+import { applyUpgradeLevels, formatGameNumber, GEM_STATS, getExpToLevel, getStatLevel, getStatValue, getUpgradeQuote, statInfo } from "../state/gameMath";
 import { getEffectiveStatCap } from "../state/lab";
 import { CoinPrice } from "../components/CoinPrice";
+import { ProgressBar } from "../components/ProgressBar";
 import type { GameState, StatKey, UpgradeMode } from "../types";
 import { t } from "../i18n";
 
@@ -31,11 +33,16 @@ export function StatUpgradePanel({
   upgraded: StatKey | null;
 }) {
   return (
-    <Panel slice={panelSlices.woodBolts} scale={0.5} style={[styles.panel, compact && styles.panelCompact]}>
+    <Panel slice={creamSlices.growth} scale={0.33} style={[styles.panel, compact && styles.panelCompact]}>
       <View style={[styles.heading, compact && styles.headingCompact]}>
-        <View>
-          <Text style={styles.kicker}>POWER UP</Text>
-          <Text style={styles.title}>{t("기니 성장", "Gini's Growth")}</Text>
+        {/* The character's level and how far into it the exp has come. */}
+        <View style={styles.levelBlock}>
+          <View style={styles.levelRow}>
+            <Text style={styles.levelLabel}>Lv.</Text>
+            <Text style={styles.levelValue}>{formatGameNumber(state.level)}</Text>
+            <Text style={styles.levelExp}>{Math.floor(Math.min(100, (state.experience / getExpToLevel(state.level)) * 100))}%</Text>
+          </View>
+          <ProgressBar progress={Math.min(100, (state.experience / getExpToLevel(state.level)) * 100)} height={16} fill="green" />
         </View>
         {headerRight}
       </View>
@@ -107,15 +114,25 @@ function StatRow({
     if (latest.affordable) buy();
   });
 
+  // "치명타 피해" / "치명타 확률" are written without the space on this panel (the dictionaries
+  // carry the spaceless keys too).
+  const statName = t(info.label.replace(/ /g, ""));
   return (
     <Animated.View style={shakeStyle}>
-      <Panel slice={highlighted ? kit.panel : kit.inset} scale={0.4} style={styles.row}>
-        <Panel slice={frameKit.squareWood} scale={0.4} style={styles.mark}>
-          <Image source={statIcons[key]} style={styles.markIcon} accessibilityLabel={t(info.label)} />
+      <Panel slice={creamSlices.growthRow} scale={0.22} style={[styles.row, highlighted && styles.rowHighlighted]}>
+        <View style={styles.mark}>
+          <Image source={statIcons[key]} style={styles.markIcon} accessibilityLabel={statName} />
+          {/* In the flow under the icon (tucked up over its foot), so the row centres the
+              icon-and-name pair as one block rather than the icon alone. */}
+          <View style={styles.markCaptionWrap}>
+            <StrokedText style={styles.markCaption} strokeColor={colors.line} strokeWidth={2}>
+              {statName}
+            </StrokedText>
+          </View>
           <Animated.View style={[styles.markFlash, flashStyle]} pointerEvents="none" />
-        </Panel>
+        </View>
         <View style={styles.rowCopy}>
-          <Text style={styles.rowSmall}>{t(`Lv.${formatGameNumber(level)} ${info.label}`, `Lv.${formatGameNumber(level)} ${t(info.label)}`)}</Text>
+          <Text style={styles.rowSmall}>{t(`Lv.${formatGameNumber(level)}`, `Lv.${formatGameNumber(level)}`)}</Text>
           <Text style={styles.rowValue}>{formatStat(value)}{suffix}</Text>
           {gains.map((gain) => (
             <FloatText key={gain.id} text={gain.text} style={styles.gainFloat} />
@@ -124,7 +141,7 @@ function StatRow({
         {/* Short of gold looks just like a maxed-out stat: the same faded button (it stays
             pressable so a tap still gives the "can't afford" shake). */}
         <GameButton
-          variant="brown"
+          variant="green"
           disabled={atCap || quote.levels === 0}
           tutorialId={`upgrade-${key}`}
           onPress={buy}
@@ -153,40 +170,57 @@ function StatRow({
 
 const styles = StyleSheet.create({
   panel: {
-    marginTop: 2,
+    marginTop: 4,
     marginBottom: 6,
+    // Match the stage window's 10px screen-side gutter.
     marginHorizontal: 10,
-    // Clear of the thick wood frame and its corner bolts.
-    paddingHorizontal: 30,
-    paddingTop: 26,
-    paddingBottom: 28,
+    // Clear of the cream frame's rounded edge.
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 20,
   },
   panelCompact: {},
-  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 9 },
-  headingCompact: { marginBottom: 7 },
-  kicker: { color: colors.green, fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5, marginBottom: 2 },
-  title: { fontSize: 22, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink },
+  // Equal top and bottom spacing places the title midway before the first stat frame.
+  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
+  headingCompact: { marginBottom: 14 },
+  // Matches the small English kicker used above 동료 / FRIENDS.
+  kicker: { color: colors.green, fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.12, marginBottom: 4, transform: [{ translateY: 4 }] },
+  // Spans the whole title row now that the ad boost buttons live in the menu row.
+  levelBlock: { flex: 1, gap: 2 },
+  levelRow: { flexDirection: "row", alignItems: "baseline", gap: 3 },
+  levelLabel: { fontSize: 13, fontWeight: "900", fontFamily: fonts.bold, color: colors.green },
+  // The number matches the stat values below (rowValue); only "Lv." stays small.
+  levelValue: { fontSize: 19, lineHeight: 23, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
+  levelExp: { marginLeft: "auto", fontSize: 12, fontWeight: "800", fontFamily: fonts.bold, color: colors.brown },
+  title: { fontSize: 22, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink, transform: [{ translateY: 2 }] },
   list: { gap: 6 },
   row: {
-    minHeight: 49,
+    minHeight: 62,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 7,
-    paddingLeft: 6,
-    paddingRight: 6,
+    gap: 8,
+    paddingVertical: 6,
+    // The icon and name sit a few px further left than before.
+    paddingLeft: 4,
+    paddingRight: 10,
   },
-  mark: { width: 40, height: 40, paddingBottom: 2, alignItems: "center", justifyContent: "center" },
-  markIcon: { width: 28, height: 28 },
-  rowCopy: { flex: 1 },
-  rowSmall: { fontFamily: fonts.light, letterSpacing: -0.36, color: colors.brown, fontSize: 12, lineHeight: 16 },
-  rowValue: { fontSize: 19, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
+  rowHighlighted: { transform: [{ scale: 1.01 }] },
+  // Matches the quest / level-reward menu buttons: a 52×44 icon box with its caption below.
+  mark: { width: 66, marginRight: -4, alignItems: "center", justifyContent: "center" },
+  // Wider than the icon so a long name ("치명타 확률") stays on one line.
+  markCaptionWrap: { marginTop: -9, width: 72, alignItems: "center" },
+  markCaption: { fontSize: 12, fontWeight: "900", fontFamily: fonts.bold, color: colors.cream, textAlign: "center" },
+  markIcon: { width: 40, height: 40 },
+  // A little air between the Lv line and the big value under it.
+  rowCopy: { flex: 1, minHeight: 40, marginLeft: 4, justifyContent: "center", gap: 3 },
+  rowSmall: { fontFamily: fonts.light, letterSpacing: -0.36, color: colors.brown, fontSize: 12, lineHeight: 15 },
+  rowValue: { fontSize: 19, lineHeight: 23, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
   upgradeButton: { minWidth: 74, minHeight: 50, paddingHorizontal: 7 },
-  upgradeButtonText: { color: colors.ink, fontWeight: "900", fontFamily: fonts.bold, fontSize: 15, textAlign: "center" },
-  upgradeButtonCost: { fontFamily: fonts.light, letterSpacing: -0.36, color: colors.brown, fontSize: 12, lineHeight: 16, textAlign: "center" },
+  upgradeButtonText: { color: colors.cream, fontWeight: "900", fontFamily: fonts.bold, fontSize: 15, textAlign: "center" },
+  upgradeButtonCost: { fontFamily: fonts.light, letterSpacing: -0.36, color: colors.cream, fontSize: 12, lineHeight: 16, textAlign: "center" },
   upgradeButtonCostRow: { marginTop: 1, gap: 2 },
   // Matches GameButton's own disabled fade, which a maxed-out stat gets.
   upgradeButtonShort: { opacity: 0.55 },
-  markFlash: { position: "absolute", top: 4, left: 4, right: 4, bottom: 4, borderRadius: 6, backgroundColor: "#fff3b0" },
+  markFlash: { position: "absolute", top: 2, left: 6, right: 6, bottom: 2, borderRadius: 8, backgroundColor: "#fff3b0" },
   gainFloat: { left: 0, top: 4, fontSize: 15, fontFamily: fonts.bold, color: colors.green },
 });

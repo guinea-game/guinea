@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   trailing: { marginTop: 8 },
   // The scroll view clips its content, so leave room above for art that pokes out of its
   // box (a slightly zoomed icon like the potion) and below for the hanging captions.
-  rowContent: { gap: MENU_ICON_GAP, paddingHorizontal: ROW_PADDING, paddingTop: 12, paddingBottom: 8 },
+  rowContent: { gap: MENU_ICON_GAP, paddingHorizontal: ROW_PADDING, paddingTop: 14, paddingBottom: 12 },
   button: { ...MENU_ICON_BOX },
   pressed: { transform: [{ scale: 0.92 }] },
   silhouette: { tintColor: "#000", opacity: 0.72 },

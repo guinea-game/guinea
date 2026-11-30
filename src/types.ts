@@ -62,6 +62,9 @@ export interface GameState {
   // Food buff slots on the battle screen (null = empty); missing on older saves.
   // When the ad-for-2x-speed boost runs out (epoch ms); saved so it survives a restart.
   speedBoostUntil?: number;
+  // The other ad boost beside it, same shape: 스테이지 반복 — beating a boss keeps you on
+  // that stage. Epoch ms.
+  repeatStageUntil?: number;
   // When the shop's ad-for-25-gems button is ready again (epoch ms); same shape as
   // speedBoostUntil, saved so the cooldown survives a restart.
   adGemsReadyAt?: number;

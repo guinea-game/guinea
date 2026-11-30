@@ -174,6 +174,9 @@ export const SYSTEMS_DICT: Record<string, string> = {
   "치명타 피해": "Crit Damage",
   "치명타 확률": "Crit Chance",
   "골드 획득": "Gold Gain",
+  "치명타피해": "Crit Damage",
+  "치명타확률": "Crit Chance",
+  "공격속도": "Attack Speed",
 
   // recipeTiers.ts RECIPE_TIERS labels
   "하급": "Common",

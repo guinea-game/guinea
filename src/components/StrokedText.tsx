@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
 import { Text } from "./GameText";
 
-// Fakes CSS `-webkit-text-stroke` (not supported by RN Text) by stacking 8 copies of the
-// same text offset by `strokeWidth` in every direction, with the real text painted on top.
+// Fakes CSS `-webkit-text-stroke` (not supported by RN Text) with eight copies around the
+// glyph. Diagonals are shortened to a true circular radius: using the same x/y distance
+// there made the corners extend farther than the sides and read as stray square pixels.
+const DIAGONAL = Math.SQRT1_2;
 const OFFSETS: [number, number][] = [
-  [-1, -1], [0, -1], [1, -1],
-  [-1, 0], [1, 0],
-  [-1, 1], [0, 1], [1, 1],
+  [0, -1], [DIAGONAL, -DIAGONAL],
+  [1, 0], [DIAGONAL, DIAGONAL],
+  [0, 1], [-DIAGONAL, DIAGONAL],
+  [-1, 0], [-DIAGONAL, -DIAGONAL],
 ];
 
 export function StrokedText({

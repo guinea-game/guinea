@@ -174,6 +174,9 @@ export const SYSTEMS_DICT_ZH: Record<string, string> = {
   "치명타 피해": "暴击伤害",
   "치명타 확률": "暴击率",
   "골드 획득": "金币获取",
+  "치명타피해": "暴击伤害",
+  "치명타확률": "暴击率",
+  "공격속도": "攻击速度",
 
   // recipeTiers.ts RECIPE_TIERS labels
   "하급": "普通",
