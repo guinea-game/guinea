@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from "react";
-import { Image, ImageBackground, Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+import { Image, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { Text } from "../components/GameText";
-import { colors, fonts } from "../theme";
-import { GameButton } from "../components/GameButton";
+import { APP_MAX_WIDTH, colors, fonts } from "../theme";
 import { AdBadge } from "../components/AdBadge";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ResourceBar } from "../components/ResourceBar";
+import { GameButton } from "../components/GameButton";
 import { RewardedAdModal } from "../components/RewardedAdModal";
-import { creamSlices, currencyImages, merchantImages, shopImages, storeSlices, type UiSlice } from "../assets";
+import { creamSlices, currencyImages, goldKit, merchantImages } from "../assets";
 import { NineSlice, Panel } from "../components/NineSlice";
 import { ShopHero, useShopTalk } from "../components/ShopScene";
 import { formatGameNumber } from "../state/gameMath";
@@ -67,23 +70,40 @@ const TAB_TALK_EN: Record<PackKind, string> = {
   gold: "I'll put out the heavy gold too, the moment payments open!",
 };
 
-// A full-width store frame. Its slices keep the gem crown whole by never stretching sideways,
-// so the art is drawn at whatever scale makes its source width match the box.
-function StoreFrame({ slice, title, style, children }: { slice: UiSlice; title: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const [width, setWidth] = useState(0);
-  const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
+// A titled section: one big cream panel (diamonds on its corners) with the title as its first
+// line inside, then the content.
+function Section({ title, style, children }: { title: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   return (
-    <View style={style} onLayout={onLayout}>
-      {width > 0 && <NineSlice slice={slice} scale={width / slice.width} />}
-      <Text style={styles.frameTitle}>{title}</Text>
+    <View style={[styles.panel, style]}>
+      <NineSlice slice={goldKit.panel} scale={0.5} />
+      <Text style={styles.panelTitle}>{title}</Text>
       {children}
     </View>
   );
 }
 
+// The game's usual button: bright gold (the ad-offer colour) when it can be pressed, grey pill when it can't.
+function GoldButton({ label, disabled, onPress, accessibilityLabel }: { label: string; disabled?: boolean; onPress?: () => void; accessibilityLabel?: string }) {
+  return (
+    <GameButton variant={disabled ? "pillGray" : "gold"} disabled={disabled} onPress={onPress} accessibilityLabel={accessibilityLabel ?? label} style={styles.goldButton}>
+      {label}
+    </GameButton>
+  );
+}
+
+
+const SCENE_EXTRA = 36;
+
 export function ShopScreen({ game }: { game: UseGameState }) {
   const [watching, setWatching] = useState<AdKind | null>(null);
   const [tab, setTab] = useState<PackKind>("gem");
+  // The backdrop is sized to the screen (the app column is at most APP_MAX_WIDTH wide) and laid
+  // out absolutely, so no parent padding or margin can leave a gap at its edges.
+  const topInset = useSafeAreaInsets().top;
+  const sceneWidth = Math.min(useWindowDimensions().width, APP_MAX_WIDTH);
+  // A little taller than the backdrop's own shape, so the cream fade reaches down toward the
+  // free-reward panel (the keeper and bubble stay where they were).
+  const sceneHeight = (sceneWidth * 880) / 1168 + topInset + SCENE_EXTRA;
   const { talk, say } = useShopTalk({ ...GREETING, line: t(GREETING.line, GREETING_EN) });
   const reward = (kind: AdKind) =>
     kind === "gems"
@@ -98,72 +118,87 @@ export function ShopScreen({ game }: { game: UseGameState }) {
 
   return (
     <View style={styles.page}>
-      {/* Same opening as the grocery and recipe shops: title, then the shopkeeper's scene. */}
-      <View style={styles.titleCopy}>
-        <Text style={styles.kicker}>SHOP</Text>
-        <Text style={styles.title}>{t("골목 상점", "Back-Alley Shop")}</Text>
+      {/* The backdrop runs edge to edge and up under the title, dissolving into the page colour
+          just above the free-reward panel (like 일일 의뢰); the title, keeper and bubble sit on it. */}
+      <View style={{ height: sceneHeight }} />
+      <View style={[styles.scene, { width: sceneWidth, height: sceneHeight, paddingTop: 20 + topInset }]}>
+        <Image source={merchantImages.background} style={[styles.sceneImage, { width: sceneWidth, height: sceneHeight }]} resizeMode="cover" />
+        <LinearGradient colors={["rgba(28, 16, 8, 0.95)", "rgba(28, 16, 8, 0.8)", "rgba(28, 16, 8, 0)"]} locations={[0, 0.6, 1]} style={styles.sceneTopWash} pointerEvents="none" />
+        <LinearGradient colors={["rgba(245, 237, 218, 0)", colors.page]} style={styles.sceneBottomFade} pointerEvents="none" />
+        <View style={styles.titleRow}>
+          <View style={styles.titleCopy}>
+            <Text style={styles.kicker}>SHOP</Text>
+            <Text style={styles.title}>{t("골목 상점", "Back-Alley Shop")}</Text>
+          </View>
+          <ResourceBar gold={game.state.gold} gems={game.state.gems} width={104} />
+        </View>
+        <View style={[StyleSheet.absoluteFill, { top: topInset, bottom: SCENE_EXTRA }]} pointerEvents="box-none">
+          <ShopHero bare speaker={t("상인 기니", "Merchant Gini")} talk={talk} />
+        </View>
       </View>
-      <ShopHero speaker={t("상인 기니", "Merchant Gini")} talk={talk} background={merchantImages.background} />
 
-      {/* The one thing you can actually get here today, so it wears the ornate frame. */}
-      <StoreFrame slice={storeSlices.ornate} title={t("오늘의 무료 보상", "Today's Free Reward")} style={styles.freeFrame}>
+      {/* The one thing you can actually get here today. */}
+      <Section title={t("오늘의 무료 보상", "Today's Free Reward")} style={styles.freeSection}>
         <View style={styles.freeRow}>
           {(["gems", "gold"] as const).map((kind) => {
             const left = game.shopAdsLeft[kind];
             return (
               <Panel key={kind} slice={creamSlices.cell} scale={0.3} style={styles.freeTile}>
                 <Image source={kind === "gems" ? currencyImages.gem[1] : currencyImages.gold[1]} style={styles.freeIcon} />
-                <Text style={styles.freeAmount} numberOfLines={1} adjustsFontSizeToFit>
-                  {reward(kind)}
-                </Text>
+                <View style={styles.amountPill}>
+                  <Text style={styles.freeAmount} numberOfLines={1} adjustsFontSizeToFit>
+                    {reward(kind)}
+                  </Text>
+                </View>
                 <Text style={styles.freeLeft}>{t(`오늘 ${left}/${SHOP_ADS_PER_DAY}`, `Today ${left}/${SHOP_ADS_PER_DAY}`)}</Text>
                 <View style={styles.freeButtonWrap}>
-                  <GameButton
-                    variant={left > 0 ? "green" : "gray"}
+                  <GoldButton
+                    label={left > 0 ? t("광고 보기", "Watch Ad") : t("내일 다시", "Try Tomorrow")}
                     disabled={left === 0}
                     onPress={() => setWatching(kind)}
-                    style={styles.freeButton}
-                    textStyle={styles.freeButtonText}
                     accessibilityLabel={t(`광고 보고 ${reward(kind)} 받기`, `Watch an ad for ${reward(kind)}`)}
-                  >
-                    {left > 0 ? t("광고 보기", "Watch Ad") : t("내일 다시", "Try Tomorrow")}
-                  </GameButton>
+                  />
                   {left > 0 && <AdBadge />}
                 </View>
               </Panel>
             );
           })}
         </View>
-      </StoreFrame>
 
-      {/* Paid packs: grocery-style tabs over a plain gold frame; payments aren't open yet. */}
-      <View style={styles.tabs}>
-        {TABS.map((item) => {
-          const active = item.id === tab;
-          return (
-            <Pressable key={item.id} onPress={() => selectTab(item.id)} accessibilityRole="tab" accessibilityState={{ selected: active }}>
-              <ImageBackground source={active ? shopImages.tabRed : shopImages.tabCream} resizeMode="stretch" style={styles.tab}>
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t(item.label, TAB_LABEL_EN[item.id])}</Text>
-              </ImageBackground>
-            </Pressable>
-          );
-        })}
-      </View>
-      <StoreFrame slice={storeSlices.simple} title={tab === "gem" ? t("보석 상품", "Gem Packages") : t("골드 상품", "Gold Packages")} style={styles.packFrame}>
+        {/* Paid packs live in the same big panel; payments aren't open yet. */}
+        <Text style={[styles.panelTitle, styles.packTitle]}>{t("재화 상품", "Currency Packages")}</Text>
         <Text style={styles.notice}>{t("결제 시스템은 추후 오픈할 예정이에요.", "Payments will open in a future update.")}</Text>
+        <View style={styles.tabs}>
+          {TABS.map((item) => {
+            const active = item.id === tab;
+            return (
+              <GameButton
+                key={item.id}
+                variant={active ? "green" : "cream"}
+                onPress={() => selectTab(item.id)}
+                accessibilityLabel={t(item.label, TAB_LABEL_EN[item.id])}
+                style={styles.tab}
+              >
+                {t(item.label, TAB_LABEL_EN[item.id])}
+              </GameButton>
+            );
+          })}
+        </View>
         <View style={styles.grid}>
           {PACKS[tab].map((pack, index) => (
             <Panel key={pack.tier} slice={creamSlices.cell} scale={0.3} style={styles.pack}>
               <Image source={icons[pack.tier - 1]} style={styles.packIcon} />
               <Text style={styles.packName}>{t(pack.name, PACKS_EN[tab][index].name)}</Text>
-              <Text style={styles.packAmount}>{t(pack.amount, PACKS_EN[tab][index].amount)}</Text>
-              <GameButton variant="gray" disabled style={styles.packButton} textStyle={styles.packButtonText}>
-                {t("추후 오픈", "Coming Soon")}
-              </GameButton>
+              <View style={styles.amountPill}>
+                <Text style={styles.packAmount} numberOfLines={1} adjustsFontSizeToFit>
+                  {t(pack.amount, PACKS_EN[tab][index].amount)}
+                </Text>
+              </View>
+              <GoldButton label={t("추후 오픈", "Coming Soon")} disabled />
             </Panel>
           ))}
         </View>
-      </StoreFrame>
+      </Section>
 
       {watching && (
         <RewardedAdModal
@@ -183,36 +218,41 @@ export function ShopScreen({ game }: { game: UseGameState }) {
 
 const styles = StyleSheet.create({
   page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 28 },
+  // Out past the page padding on top and both sides; as tall as the backdrop is at full width.
+  scene: { position: "absolute", top: 0, left: 0, overflow: "hidden", paddingHorizontal: 16 },
+  // Explicit pixel size: percentages on native resolve against the padded content box and left a gap.
+  sceneImage: { position: "absolute", top: 0, left: 0 },
+  sceneTopWash: { position: "absolute", top: 0, left: 0, right: 0, height: 170 },
+  sceneBottomFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 56 },
   // Matches ShopTopBar's title block (no back arrow — this shop is a bottom tab of its own).
-  titleCopy: { marginBottom: 10 },
-  kicker: { color: colors.red, fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5 },
-  title: { fontSize: 20, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink, letterSpacing: -0.5 },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  titleCopy: {},
+  kicker: { color: "#ffcf7a", fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5 },
+  title: { fontSize: 20, fontWeight: "800", fontFamily: fonts.bold, color: colors.cream, letterSpacing: -0.5 },
 
-  frameTitle: { alignSelf: "center", fontSize: 17, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink, marginBottom: 10 },
+  pressed: { transform: [{ scale: 0.96 }] },
+  panel: { paddingTop: 26, paddingHorizontal: 22, paddingBottom: 24 },
+  panelTitle: { alignSelf: "center", marginBottom: 12, fontSize: 17, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
 
-  freeFrame: { marginTop: 6, marginBottom: 14, paddingTop: 60, paddingHorizontal: 30, paddingBottom: 34 },
+  freeSection: { marginTop: 6, marginBottom: 16 },
   freeRow: { flexDirection: "row", gap: 10 },
-  freeTile: { flex: 1, alignItems: "center", paddingHorizontal: 10, paddingTop: 14, paddingBottom: 16, gap: 2 },
-  freeIcon: { width: 64, height: 56, resizeMode: "contain", marginBottom: 4 },
-  freeAmount: { fontSize: 16, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
+  freeTile: { flex: 1, alignItems: "center", paddingHorizontal: 8, paddingTop: 14, paddingBottom: 14, gap: 6 },
+  freeIcon: { width: 72, height: 64, resizeMode: "contain" },
+  amountPill: { alignSelf: "stretch", alignItems: "center", paddingHorizontal: 4 },
+  freeAmount: { fontSize: 14, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
   freeLeft: { fontFamily: fonts.light, letterSpacing: -0.36, fontSize: 12, color: colors.muted },
-  freeButtonWrap: { marginTop: 8 },
-  freeButton: { minWidth: 104, minHeight: 44 },
-  freeButtonText: { fontSize: 15 },
+  freeButtonWrap: { marginTop: 2 },
+  goldButton: { minWidth: 104, paddingHorizontal: 16 },
+  goldButtonText: { fontSize: 14, fontWeight: "900", fontFamily: fonts.bold, color: colors.cream },
 
-  tabs: { flexDirection: "row", gap: 4, paddingHorizontal: 4 },
-  // Matches the tab art's ~3:2 shape; the label sits on the upper flap, above the fold.
-  tab: { width: 75, height: 50, alignItems: "center", justifyContent: "center", paddingBottom: 14 },
-  tabText: { fontSize: 14, fontWeight: "900", fontFamily: fonts.bold, color: colors.brown },
-  tabTextActive: { color: colors.cream },
+  tabs: { flexDirection: "row", gap: 6, paddingHorizontal: 4, marginBottom: 14 },
+  tab: { width: 76 },
 
-  packFrame: { paddingTop: 44, paddingHorizontal: 28, paddingBottom: 30 },
-  notice: { alignSelf: "center", marginTop: -4, marginBottom: 12, fontFamily: fonts.light, letterSpacing: -0.39, fontSize: 13, color: colors.brown, textAlign: "center" },
+  packTitle: { marginTop: 20, marginBottom: 4 },
+  notice: { alignSelf: "center", marginBottom: 10, fontFamily: fonts.light, letterSpacing: -0.39, fontSize: 13, color: colors.brown, textAlign: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  pack: { flexBasis: "46%", flexGrow: 1, alignItems: "center", paddingHorizontal: 10, paddingTop: 12, paddingBottom: 14, gap: 2 },
-  packIcon: { width: 60, height: 52, resizeMode: "contain", marginBottom: 4, opacity: 0.85 },
+  pack: { flexBasis: "46%", flexGrow: 1, alignItems: "center", paddingHorizontal: 8, paddingTop: 12, paddingBottom: 12, gap: 6 },
+  packIcon: { width: 56, height: 50, resizeMode: "contain", opacity: 0.9 },
   packName: { fontSize: 15, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
-  packAmount: { fontFamily: fonts.light, letterSpacing: -0.36, fontSize: 12, color: colors.muted },
-  packButton: { marginTop: 8, minWidth: 96 },
-  packButtonText: { fontSize: 13 },
+  packAmount: { fontSize: 12, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink },
 });

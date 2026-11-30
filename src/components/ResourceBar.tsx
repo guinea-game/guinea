@@ -21,7 +21,8 @@ export function ResourceBar({
 }: {
   gold: number;
   gems: number;
-  onOpenShop: () => void;
+  // Left out where the shop is already on screen: no "+" then.
+  onOpenShop?: () => void;
   width?: number;
 }) {
   return (
@@ -45,11 +46,11 @@ function ResourceChip({
   label: string;
   // Lets flying rewards (gems from a quest) aim at this chip's icon.
   targetId: string;
-  onPlus: () => void;
+  onPlus?: () => void;
   width: number;
 }) {
   // Text shrinks with the chip so 7 characters still fit on narrow screens.
-  const k = Math.min(1, width / CHIP_WIDTH);
+  const k = Math.min(1, width / (onPlus ? CHIP_WIDTH : CHIP_WIDTH - 30));
   const fontSize = Math.round(13 * k * 10) / 10;
   const iconSize = Math.round(23 * k);
   const plusSize = Math.round(25 * k);
@@ -65,15 +66,17 @@ function ResourceChip({
       <Animated.Text style={[styles.value, { fontSize }, direction === "down" && styles.spent]} numberOfLines={1}>
         {formatGameNumber(shown)}
       </Animated.Text>
-      <Pressable
-        onPress={onPlus}
-        accessibilityRole="button"
-        accessibilityLabel={t(`${label} 충전하러 상점 가기`, `Go to shop to get more ${label}`)}
-        hitSlop={6}
-        style={({ pressed }) => [styles.plus, pressed && styles.pressed]}
-      >
-        <Image source={buttonImages.plusGreen} style={{ width: plusSize, height: plusSize }} />
-      </Pressable>
+      {onPlus && (
+        <Pressable
+          onPress={onPlus}
+          accessibilityRole="button"
+          accessibilityLabel={t(`${label} 충전하러 상점 가기`, `Go to shop to get more ${label}`)}
+          hitSlop={6}
+          style={({ pressed }) => [styles.plus, pressed && styles.pressed]}
+        >
+          <Image source={buttonImages.plusGreen} style={{ width: plusSize, height: plusSize }} />
+        </Pressable>
+      )}
     </Panel>
   );
 }

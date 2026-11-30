@@ -85,9 +85,35 @@ export function ShopTopBar({
 }
 
 // The kitchen backdrop (or the shop's own, same 1168x880 size) in a wooden frame, with the
-// shopkeeper and their speech bubble.
-export function ShopHero({ speaker, talk, background = shopImages.background }: { speaker: string; talk: Talk; background?: number }) {
+// shopkeeper and their speech bubble. With `bare` there is no backdrop or frame: just the
+// keeper and bubble, laid over whatever scene the page draws behind them.
+// Splits a long line at the space nearest its middle, so a wrapped bubble reads as two even
+// lines instead of one full line and a stray word.
+function balanceLines(text: string) {
+  if (text.includes("\n") || text.length <= 16) return text;
+  const middle = text.length / 2;
+  let best = -1;
+  for (let i = 0; i < text.length; i++) if (text[i] === " " && (best < 0 || Math.abs(i - middle) < Math.abs(best - middle))) best = i;
+  return best < 0 ? text : `${text.slice(0, best)}\n${text.slice(best + 1)}`;
+}
+
+export function ShopHero({ speaker, talk, background = shopImages.background, bare }: { speaker: string; talk: Talk; background?: number; bare?: boolean }) {
   const [heroWidth, setHeroWidth] = useState(0);
+  const bubble = (
+    <View style={[styles.bubble, bare && styles.bubbleBare]}>
+      <NineSlice slice={shopKit.bubble} scale={0.32} />
+      <Text style={styles.bubbleName}>{speaker}</Text>
+      <Text style={styles.bubbleText}>{bare ? balanceLines(talk.line) : talk.line}</Text>
+    </View>
+  );
+  if (bare) {
+    return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        <HoppingKeeper pose={talk.pose} line={talk.line} small />
+        {bubble}
+      </View>
+    );
+  }
   return (
     <Panel slice={shopKit.frameWide} scale={0.32} style={styles.heroFrame}>
       <View style={styles.hero} onLayout={(event) => setHeroWidth(event.nativeEvent.layout.width)}>
@@ -99,11 +125,7 @@ export function ShopHero({ speaker, talk, background = shopImages.background }: 
           />
         )}
         <HoppingKeeper pose={talk.pose} line={talk.line} />
-        <View style={styles.bubble}>
-          <NineSlice slice={shopKit.bubble} scale={0.32} />
-          <Text style={styles.bubbleName}>{speaker}</Text>
-          <Text style={styles.bubbleText}>{talk.line}</Text>
-        </View>
+        {bubble}
       </View>
     </Panel>
   );
@@ -111,7 +133,7 @@ export function ShopHero({ speaker, talk, background = shopImages.background }: 
 
 // The shopkeeper hops each time they say something (a sale, a tab switch). Tagged
 // "shop-keeper" so bought goods can fly out from them.
-function HoppingKeeper({ pose, line }: { pose: number; line: string }) {
+function HoppingKeeper({ pose, line, small }: { pose: number; line: string; small?: boolean }) {
   const hop = useSharedValue(0);
   useEffect(() => {
     hop.value = withSequence(withTiming(1, { duration: 120, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 160, easing: Easing.in(Easing.quad) }));
@@ -119,7 +141,7 @@ function HoppingKeeper({ pose, line }: { pose: number; line: string }) {
   }, [line]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: -hop.value * 8 }, { scale: 1 + hop.value * 0.05 }] }));
   return (
-    <Animated.View ref={tutorialRef("shop-keeper")} style={[styles.keeper, style]}>
+    <Animated.View ref={tutorialRef("shop-keeper")} style={[styles.keeper, small && styles.keeperSmall, style]}>
       <Image source={pose} style={styles.keeperImage} resizeMode="contain" />
     </Animated.View>
   );
@@ -148,6 +170,9 @@ const styles = StyleSheet.create({
   // Full width, pinned to the bottom so the counter (lower half of the art) stays in view.
   heroImage: { position: "absolute", left: 0, bottom: 0 },
   keeper: { position: "absolute", left: 10, bottom: 4, width: 140, height: 140 },
+  // The back-alley merchant stands a little smaller, with the whole backdrop showing.
+  keeperSmall: { left: 16, bottom: 12, width: 108, height: 108 },
+  bubbleBare: { top: 100, left: 92, right: undefined },
   keeperImage: { width: "100%", height: "100%" },
   // Anchored to the shopkeeper (its tail sits just past their head), not to the far edge,
   // so on a wide tablet frame the bubble stays beside them instead of drifting right.

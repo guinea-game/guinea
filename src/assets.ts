@@ -1685,6 +1685,28 @@ export const storeSlices = {
   simpleGold: slice(require("../assets/shop/frame-simple-gold.webp"), 577, 226, [115, 288, 85, 289], "#fcebc6"),
 };
 
+// The gold-trimmed UI sheet (assets/gold/, cut from one sheet of gold-and-diamond pieces):
+// cream and red pills, a long titled bar, a big cream panel, two square icon frames and a
+// pill for amounts. Slices stretch only their plain middles; the diamonds sit in the caps.
+export const goldKit = {
+  squareCream: slice(require("../assets/gold/square-cream.webp"), 169, 175, [55, 55, 55, 55], "#fce7b8"),
+  // The same square frame with its cream middle cut out: border and corner diamonds only.
+  squareFrame: slice(require("../assets/gold/square-frame.webp"), 169, 175, [55, 55, 55, 55]),
+  // The top-centre diamond, cut out so it is laid on at its own size instead of stretching with the frame.
+  squareFrameDiamond: { source: require("../assets/gold/square-frame-diamond.webp") as number, width: 36, height: 40 },
+  squareBrown: slice(require("../assets/gold/square-brown.webp"), 159, 174, [55, 55, 55, 55], "#904e28"),
+  pillRed: slice(require("../assets/gold/pill-red.webp"), 506, 157, [60, 80, 60, 80]),
+  // Greyscale twin of pillRed, for buttons that cannot be pressed.
+  pillGray: slice(require("../assets/gold/pill-gray.webp"), 506, 157, [60, 80, 60, 80]),
+  pillCream: slice(require("../assets/gold/pill-cream.webp"), 250, 85, [42, 55, 42, 55]),
+  pillAmount: slice(require("../assets/gold/pill-gems.webp"), 298, 109, [54, 70, 54, 70]),
+  bar: slice(require("../assets/gold/bar-long.webp"), 1086, 72, [35, 70, 35, 70]),
+  panel: slice(require("../assets/gold/panel-big.webp"), 934, 218, [60, 60, 60, 60], "#fbe3a7"),
+  wideRed: slice(require("../assets/gold/wide-red.webp"), 481, 102, [50, 62, 50, 62]),
+  wideCream: slice(require("../assets/gold/wide-cream.webp"), 481, 101, [50, 62, 50, 62]),
+  plaque: slice(require("../assets/gold/plaque.webp"), 234, 136, [60, 90, 60, 90]),
+};
+
 // 동료 조각: one badge, three colours by how far the companion has been promoted —
 // orange to Lv.4, green from Lv.5 (first milestone), purple at Lv.10 (max).
 export const shardImages = {

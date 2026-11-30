@@ -568,10 +568,11 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
       <StatusBar barStyle={state.selectedTab === "battle" ? "dark-content" : "light-content"} />
       {/* Only the top inset is padded here: the bottom nav runs down into the home-indicator
           area itself (see BottomNavigation), so no strip of bare background shows under it. */}
-      <SafeAreaView style={styles.frame} edges={["top"]}>
+      {/* The shop draws its own backdrop up under the status bar, so it takes the top inset itself. */}
+      <SafeAreaView style={styles.frame} edges={state.selectedTab === "shop" ? [] : ["top"]}>
 
-        {/* 일일 의뢰 draws the header inside its own page, over the restaurant (see below). */}
-        {state.selectedTab !== "daily" && (
+        {/* 일일 의뢰 draws the header inside its own page, over the restaurant (see below); the shop shows only gold and gems beside its title. */}
+        {state.selectedTab !== "daily" && state.selectedTab !== "shop" && (
           <View style={state.selectedTab === "battle" && [styles.battleHeader, styles.battleHeaderWrap]}>
             {headerElement}
           </View>
