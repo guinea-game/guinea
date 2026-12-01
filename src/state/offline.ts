@@ -76,8 +76,12 @@ export function simulateOfflineProgress(
 
   let remainingMs = 0;
   let kills = state.kills;
-  let gold = state.gold;
-  let totalGoldEarned = state.totalGoldEarned;
+  // Summed on its own, separate from state.gold/totalGoldEarned, which a long enough no-cap
+  // playthrough can push well past what a float can add a small per-kill reward onto (adding
+  // a few hundred gold to an already-astronomical total silently rounds back down to the
+  // same total) — this way the reward itself always lands exactly, even if folding it into
+  // the lifetime total afterward still can't move that total's displayed digits.
+  let goldGained = 0;
   let experience = state.experience;
   let level = state.level;
   let mobsKilled = 0;
@@ -114,8 +118,7 @@ export function simulateOfflineProgress(
       remainingMs -= msPerMob;
 
       const goldReward = Math.round(getGoldReward(attack, state.goldBonus + (food?.gold ?? 0), getEnemyRewardHp(difficultyStage, false), false) * goldMultiplier * offlineRewardRate);
-      gold += goldReward;
-      totalGoldEarned += goldReward;
+      goldGained += goldReward;
       kills += 1;
       experience += mobExpReward;
       expGained += mobExpReward;
@@ -153,8 +156,8 @@ export function simulateOfflineProgress(
 
   const newState: GameState = {
     ...state,
-    gold,
-    totalGoldEarned,
+    gold: state.gold + goldGained,
+    totalGoldEarned: state.totalGoldEarned + goldGained,
     kills,
     experience,
     level,
@@ -166,7 +169,7 @@ export function simulateOfflineProgress(
     state: newState,
     summary: {
       mobsKilled,
-      goldEarned: totalGoldEarned - state.totalGoldEarned,
+      goldEarned: goldGained,
       expGained,
       levelsGained,
       timeAwayMs: elapsedMs - remainingMs,
