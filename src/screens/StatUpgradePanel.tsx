@@ -36,6 +36,7 @@ export function StatUpgradePanel({
     <Panel slice={creamSlices.growth} scale={0.33} style={[styles.panel, compact && styles.panelCompact]}>
       <View style={[styles.heading, compact && styles.headingCompact]}>
         {/* The character's level and how far into it the exp has come. */}
+        <View style={styles.levelSlot}>
         <View style={styles.levelBlock}>
           <View style={styles.levelRow}>
             <Text style={styles.levelLabel}>Lv.</Text>
@@ -43,6 +44,7 @@ export function StatUpgradePanel({
             <Text style={styles.levelExp}>{Math.floor(Math.min(100, (state.experience / getExpToLevel(state.level)) * 100))}%</Text>
           </View>
           <ProgressBar progress={Math.min(100, (state.experience / getExpToLevel(state.level)) * 100)} height={16} fill="green" />
+        </View>
         </View>
         {headerRight}
       </View>
@@ -172,8 +174,8 @@ const styles = StyleSheet.create({
   panel: {
     marginTop: 4,
     marginBottom: 6,
-    // Match the stage window's 10px screen-side gutter.
-    marginHorizontal: 10,
+    // Match the stage window's 16px screen-side gutter (same as the other pages).
+    marginHorizontal: 16,
     // Clear of the cream frame's rounded edge.
     paddingHorizontal: 18,
     paddingTop: 16,
@@ -186,7 +188,9 @@ const styles = StyleSheet.create({
   // Matches the small English kicker used above 동료 / FRIENDS.
   kicker: { color: colors.green, fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.12, marginBottom: 4, transform: [{ translateY: 4 }] },
   // Spans the whole title row now that the ad boost buttons live in the menu row.
-  levelBlock: { flex: 1, gap: 2 },
+  // The level takes the room the row leaves it; inside, it is 95% of that, centred.
+  levelSlot: { flex: 1, alignItems: "center" },
+  levelBlock: { width: "95%", gap: 2 },
   levelRow: { flexDirection: "row", alignItems: "baseline", gap: 3 },
   levelLabel: { fontSize: 13, fontWeight: "900", fontFamily: fonts.bold, color: colors.green },
   // The number matches the stat values below (rowValue); only "Lv." stays small.

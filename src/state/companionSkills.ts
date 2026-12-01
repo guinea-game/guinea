@@ -73,7 +73,7 @@ export const COMPANION_SKILL_CALLOUT_COLOR: Record<Outfit, { color: string; stro
 
 export const COMPANION_SKILL_SUMMARIES: Record<Outfit, string> = {
   default: `${COMPANION_SKILL_WINDOW_MS / 1000}초간 음식 버프 효과 +${Math.round((COMPANION_FOOD_BOOST_MULTIPLIER - 1) * 100)}%`,
-  explorerHamster: "다음 처치 1회 골드 2배 (보스 제외)",
+  explorerHamster: "일반 몹 1마리 드랍 골드 2배",
   tetoGini: `${COMPANION_SKILL_WINDOW_MS / 1000}초간 헛스윙 확률 0%`,
   assassinGini: "다음 공격 무조건 치명타 + 1타 추가",
   egenGini: `장착 스킬 쿨타임 ${COMPANION_REDUCE_COOLDOWN_MS / 1000}초 차감`,

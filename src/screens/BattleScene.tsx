@@ -1621,7 +1621,7 @@ const styles = StyleSheet.create({
   // A contained, rounded stage window gives the battle scene the same framed treatment as
   // the rest of the game UI while keeping the backdrop and effects clipped to its corners.
   scene: {
-    marginHorizontal: 10,
+    marginHorizontal: 16,
     marginTop: 6,
     marginBottom: 8,
     borderWidth: 2,

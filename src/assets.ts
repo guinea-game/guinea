@@ -618,56 +618,56 @@ export const images = {
   // Same scene and framing as titleScreen, at sunset and at night (see TitleScreen's TIME_OF_DAY).
   titleScreenSunset: require("../assets/sprites/title-screen-sunset.webp"),
   titleScreenNight: require("../assets/sprites/title-screen-night.webp"),
-  battleBackground: require("../assets/sprites/battle-forest.webp"),
-  battleBackgroundMushroom: require("../assets/sprites/battle-mushroom-swamp.webp"),
-  battleBackgroundFarm: require("../assets/sprites/battle-farm.webp"),
-  battleBackgroundChicken: require("../assets/sprites/battle-chicken-farm.webp"),
-  battleBackgroundPotatoCave: require("../assets/sprites/battle-potato-cave.webp"),
-  battleBackgroundVillage: require("../assets/sprites/battle-village.webp"),
-  battleBackgroundMansionKitchen: require("../assets/sprites/battle-mansion-kitchen.webp"),
-  battleBackgroundHarborBeach: require("../assets/sprites/battle-harbor-beach.webp"),
-  battleBackgroundSunkenReef: require("../assets/sprites/battle-sunken-reef.webp"),
-  battleBackgroundVolcanoIsland: require("../assets/sprites/battle-volcano-island.webp"),
-  battleBackgroundTropicalJungle: require("../assets/sprites/battle-tropical-jungle.webp"),
-  battleBackgroundOasis: require("../assets/sprites/battle-oasis.webp"),
-  battleBackgroundDesert: require("../assets/sprites/battle-desert.webp"),
-  battleBackgroundDesertMarket: require("../assets/sprites/battle-desert-market.webp"),
-  battleBackgroundSilkRoadNight: require("../assets/sprites/battle-silk-road-night.webp"),
-  battleBackgroundBambooCloudCity: require("../assets/sprites/battle-bamboo-cloud-city.webp"),
-  battleBackgroundBambooCloudPalace: require("../assets/sprites/battle-bamboo-cloud-palace.webp"),
-  battleBackgroundSnowVillage: require("../assets/sprites/battle-snow-village.webp"),
-  battleBackgroundSnowMountain: require("../assets/sprites/battle-snow-mountain.webp"),
-  battleBackgroundSnowTavern: require("../assets/sprites/battle-snow-tavern.webp"),
-  battleBackgroundAzaleaPath: require("../assets/sprites/battle-azalea-path.webp"),
-  battleBackgroundJoseonMarket: require("../assets/sprites/battle-joseon-market.webp"),
-  battleBackgroundFishingPort: require("../assets/sprites/battle-fishing-port.webp"),
-  battleBackgroundBlossomBeach: require("../assets/sprites/battle-blossom-beach.webp"),
-  battleBackgroundFoxShrine: require("../assets/sprites/battle-fox-shrine.webp"),
-  battleBackgroundCastleKeep: require("../assets/sprites/battle-castle-keep.webp"),
-  battleBackgroundHotSpring: require("../assets/sprites/battle-hot-spring-village.webp"),
-  battleBackgroundNinjaVillage: require("../assets/sprites/battle-ninja-village.webp"),
-  battleBackgroundDragonSeaRoad: require("../assets/sprites/battle-dragon-sea-road.webp"),
-  battleBackgroundDragonPalace: require("../assets/sprites/battle-dragon-palace.webp"),
-  battleBackgroundCanalCity: require("../assets/sprites/battle-canal-city.webp"),
-  battleBackgroundAlpineVillage: require("../assets/sprites/battle-alpine-village.webp"),
-  battleBackgroundBakeryStreet: require("../assets/sprites/battle-bakery-street.webp"),
-  battleBackgroundGiniMetropolis: require("../assets/sprites/battle-gini-metropolis.webp"),
-  battleBackgroundSuspiciousHouse: require("../assets/sprites/battle-suspicious-house.webp"),
-  battleBackgroundPumpkinForest: require("../assets/sprites/battle-pumpkin-forest.webp"),
-  battleBackgroundHoneyTrail: require("../assets/sprites/battle-honey-trail.webp"),
-  battleBackgroundDragonMountainRuin: require("../assets/sprites/battle-dragon-mountain-ruin.webp"),
-  battleBackgroundRuinedCitadel: require("../assets/sprites/battle-ruined-citadel.webp"),
-  battleBackgroundSpiceBazaar: require("../assets/sprites/battle-spice-bazaar.webp"),
-  battleBackgroundHimalayaTea: require("../assets/sprites/battle-himalaya-tea.webp"),
-  battleBackgroundMughalGarden: require("../assets/sprites/battle-mughal-garden.webp"),
-  battleBackgroundFloatingMarket: require("../assets/sprites/battle-floating-market.webp"),
-  battleBackgroundBaliTerraces: require("../assets/sprites/battle-bali-terraces.webp"),
-  battleBackgroundHawaiiBeach: require("../assets/sprites/battle-hawaii-beach.webp"),
-  battleBackgroundTexasCanyon: require("../assets/sprites/battle-texas-canyon.webp"),
-  battleBackgroundTacoFiesta: require("../assets/sprites/battle-taco-fiesta.webp"),
-  battleBackgroundCacaoJungle: require("../assets/sprites/battle-cacao-jungle.webp"),
-  battleBackgroundAndesVineyard: require("../assets/sprites/battle-andes-vineyard.webp"),
-  battleBackgroundSkyCity: require("../assets/sprites/battle-sky-city.webp"),
+  battleBackground: require("../assets/backgrounds/battle/battle-forest.webp"),
+  battleBackgroundMushroom: require("../assets/backgrounds/battle/battle-mushroom-swamp.webp"),
+  battleBackgroundFarm: require("../assets/backgrounds/battle/battle-farm.webp"),
+  battleBackgroundChicken: require("../assets/backgrounds/battle/battle-chicken-farm.webp"),
+  battleBackgroundPotatoCave: require("../assets/backgrounds/battle/battle-potato-cave.webp"),
+  battleBackgroundVillage: require("../assets/backgrounds/battle/battle-village.webp"),
+  battleBackgroundMansionKitchen: require("../assets/backgrounds/battle/battle-mansion-kitchen.webp"),
+  battleBackgroundHarborBeach: require("../assets/backgrounds/battle/battle-harbor-beach.webp"),
+  battleBackgroundSunkenReef: require("../assets/backgrounds/battle/battle-sunken-reef.webp"),
+  battleBackgroundVolcanoIsland: require("../assets/backgrounds/battle/battle-volcano-island.webp"),
+  battleBackgroundTropicalJungle: require("../assets/backgrounds/battle/battle-tropical-jungle.webp"),
+  battleBackgroundOasis: require("../assets/backgrounds/battle/battle-oasis.webp"),
+  battleBackgroundDesert: require("../assets/backgrounds/battle/battle-desert.webp"),
+  battleBackgroundDesertMarket: require("../assets/backgrounds/battle/battle-desert-market.webp"),
+  battleBackgroundSilkRoadNight: require("../assets/backgrounds/battle/battle-silk-road-night.webp"),
+  battleBackgroundBambooCloudCity: require("../assets/backgrounds/battle/battle-bamboo-cloud-city.webp"),
+  battleBackgroundBambooCloudPalace: require("../assets/backgrounds/battle/battle-bamboo-cloud-palace.webp"),
+  battleBackgroundSnowVillage: require("../assets/backgrounds/battle/battle-snow-village.webp"),
+  battleBackgroundSnowMountain: require("../assets/backgrounds/battle/battle-snow-mountain.webp"),
+  battleBackgroundSnowTavern: require("../assets/backgrounds/battle/battle-snow-tavern.webp"),
+  battleBackgroundAzaleaPath: require("../assets/backgrounds/battle/battle-azalea-path.webp"),
+  battleBackgroundJoseonMarket: require("../assets/backgrounds/battle/battle-joseon-market.webp"),
+  battleBackgroundFishingPort: require("../assets/backgrounds/battle/battle-fishing-port.webp"),
+  battleBackgroundBlossomBeach: require("../assets/backgrounds/battle/battle-blossom-beach.webp"),
+  battleBackgroundFoxShrine: require("../assets/backgrounds/battle/battle-fox-shrine.webp"),
+  battleBackgroundCastleKeep: require("../assets/backgrounds/battle/battle-castle-keep.webp"),
+  battleBackgroundHotSpring: require("../assets/backgrounds/battle/battle-hot-spring-village.webp"),
+  battleBackgroundNinjaVillage: require("../assets/backgrounds/battle/battle-ninja-village.webp"),
+  battleBackgroundDragonSeaRoad: require("../assets/backgrounds/battle/battle-dragon-sea-road.webp"),
+  battleBackgroundDragonPalace: require("../assets/backgrounds/battle/battle-dragon-palace.webp"),
+  battleBackgroundCanalCity: require("../assets/backgrounds/battle/battle-canal-city.webp"),
+  battleBackgroundAlpineVillage: require("../assets/backgrounds/battle/battle-alpine-village.webp"),
+  battleBackgroundBakeryStreet: require("../assets/backgrounds/battle/battle-bakery-street.webp"),
+  battleBackgroundGiniMetropolis: require("../assets/backgrounds/battle/battle-gini-metropolis.webp"),
+  battleBackgroundSuspiciousHouse: require("../assets/backgrounds/battle/battle-suspicious-house.webp"),
+  battleBackgroundPumpkinForest: require("../assets/backgrounds/battle/battle-pumpkin-forest.webp"),
+  battleBackgroundHoneyTrail: require("../assets/backgrounds/battle/battle-honey-trail.webp"),
+  battleBackgroundDragonMountainRuin: require("../assets/backgrounds/battle/battle-dragon-mountain-ruin.webp"),
+  battleBackgroundRuinedCitadel: require("../assets/backgrounds/battle/battle-ruined-citadel.webp"),
+  battleBackgroundSpiceBazaar: require("../assets/backgrounds/battle/battle-spice-bazaar.webp"),
+  battleBackgroundHimalayaTea: require("../assets/backgrounds/battle/battle-himalaya-tea.webp"),
+  battleBackgroundMughalGarden: require("../assets/backgrounds/battle/battle-mughal-garden.webp"),
+  battleBackgroundFloatingMarket: require("../assets/backgrounds/battle/battle-floating-market.webp"),
+  battleBackgroundBaliTerraces: require("../assets/backgrounds/battle/battle-bali-terraces.webp"),
+  battleBackgroundHawaiiBeach: require("../assets/backgrounds/battle/battle-hawaii-beach.webp"),
+  battleBackgroundTexasCanyon: require("../assets/backgrounds/battle/battle-texas-canyon.webp"),
+  battleBackgroundTacoFiesta: require("../assets/backgrounds/battle/battle-taco-fiesta.webp"),
+  battleBackgroundCacaoJungle: require("../assets/backgrounds/battle/battle-cacao-jungle.webp"),
+  battleBackgroundAndesVineyard: require("../assets/backgrounds/battle/battle-andes-vineyard.webp"),
+  battleBackgroundSkyCity: require("../assets/backgrounds/battle/battle-sky-city.webp"),
 };
 
 // A 3-frame flash played once over the enemy when a hit lands as a critical.
@@ -761,6 +761,8 @@ export const effects = {
 };
 
 export const icons = {
+  // The gold padlock (295x341) — every "locked" mark: companion/skill corner badges, locked comics.
+  lock: require("../assets/icons/lock.webp"),
   map: require("../assets/icons/icon-map.webp"),
   // Trimmed to their visible art, for the battle scene's fixed-box button row.
   mapTrim: require("../assets/icons/icon-map-trim.webp"),
@@ -1224,6 +1226,8 @@ export const kitImages = {
 // Kenney.nl CC0 sound effects (public domain, no attribution required) — see
 // assets/sfx/SOURCES.md for which pack and original file each one came from.
 export const sfx = {
+  // The 동료 intro cinematic's own soundtrack (5s, cut from its source video; see CompanionIntroModal).
+  companionIntro: require("../assets/sfx/companion-intro.m4a"),
   hit: require("../assets/sfx/hit.wav"),
   crit: require("../assets/sfx/crit.wav"),
   levelup: require("../assets/sfx/levelup.wav"),
@@ -1651,6 +1655,28 @@ export const creamSlices = {
 // small tiles inside them stay on creamSlices. The wide frames are sliced with left/right
 // insets that meet in the middle so the top gem never stretches — draw them at
 // scale = width / source width (see ShopScreen's StoreFrame).
+// The cozy attic room behind the 동료 page heading (1122x1402).
+// Faint paw / compass / map wallpaper under the room illustration (900x947).
+export const companionHomePattern = require("../assets/companions/home-pattern.webp");
+// The wooden plank between the room illustration and the wallpaper under it (1055x42).
+// The explorer-hat Gini portrait (256x256, round) that guides the 동료 page tour.
+export const companionGuideIcon = require("../assets/companions/guide-icon.webp");
+export const companionDivider = { source: require("../assets/companions/divider-plank.webp"), width: 1055, height: 42 };
+export const companionHomeBackground = require("../assets/companions/home-background.webp");
+
+// The companion's speech bubble (1144x228 pill, tail bottom-centre), cut into plain pieces so
+// the tail keeps its shape and nothing is nine-sliced (no seam lines): two rounded end caps
+// (96x188), an 8px-wide strip of the flat middle that is stretched across, and the tail piece
+// (99x74) laid over the middle of the bottom edge, its top 34px being the rim it replaces.
+export const companionBubble = {
+  capLeft: require("../assets/companions/bubble-cap-left.webp"),
+  capRight: require("../assets/companions/bubble-cap-right.webp"),
+  mid: require("../assets/companions/bubble-mid.webp"),
+  capWidth: 96,
+  bodyHeight: 188,
+  tail: { source: require("../assets/companions/bubble-tail.webp"), width: 99, height: 74, rim: 34 },
+};
+
 export const merchantImages = {
   // The jewel-and-gold store interior behind the merchant (same 1168x880 as the kitchen).
   background: require("../assets/shop/store-background.webp"),
@@ -1694,6 +1720,8 @@ export const goldKit = {
   squareFrame: slice(require("../assets/gold/square-frame.webp"), 169, 175, [55, 55, 55, 55]),
   // The top-centre diamond, cut out so it is laid on at its own size instead of stretching with the frame.
   squareFrameDiamond: { source: require("../assets/gold/square-frame-diamond.webp") as number, width: 36, height: 40 },
+  // squareCream's top-centre diamond, taken out of the frame (it stretched with the frame) to be laid back on at its own size: x/y = where it sat in the 169x175 art.
+  squareCreamDiamond: { source: require("../assets/gold/square-cream-diamond.webp") as number, width: 53, height: 35, x: 58, y: 0 },
   squareBrown: slice(require("../assets/gold/square-brown.webp"), 159, 174, [55, 55, 55, 55], "#904e28"),
   pillRed: slice(require("../assets/gold/pill-red.webp"), 506, 157, [60, 80, 60, 80]),
   // Greyscale twin of pillRed, for buttons that cannot be pressed.

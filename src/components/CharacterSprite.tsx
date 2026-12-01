@@ -176,6 +176,11 @@ const OPACITY: Partial<Record<Outfit, number>> = {
   transparentGini: 0.38,
 };
 
+// The idle animation's own size correction, for callers that want to fit a drawing themselves.
+export function getIdleScale(outfit: Outfit) {
+  return CONFIG[outfit].idle.scale;
+}
+
 export function CharacterSprite({
   outfit,
   animation,
@@ -186,6 +191,8 @@ export function CharacterSprite({
   startFrame,
   tintColor,
   still,
+  shiftX = 0,
+  shiftY = 0,
 }: {
   outfit: Outfit;
   animation: PlayerAnimation;
@@ -198,6 +205,9 @@ export function CharacterSprite({
   tintColor?: string;
   // One frame held, no breathing (e.g. a companion standing at the 일일 의뢰 counter).
   still?: boolean;
+  // Extra nudge in final px (after scaling), e.g. to centre a fitted drawing in its box.
+  shiftX?: number;
+  shiftY?: number;
 }) {
   const source = spriteSheets.guinea[outfit][animation];
   const config = CONFIG[outfit][animation];
@@ -213,7 +223,7 @@ export function CharacterSprite({
         width: size,
         height: size,
         opacity: OPACITY[outfit] ?? 1,
-        transform: [{ scale: scale * config.scale }, { translateY: offsetYPx }],
+        transform: [{ scale: scale * config.scale }, { translateX: shiftX / (scale * config.scale) }, { translateY: offsetYPx + shiftY / (scale * config.scale) }],
         transformOrigin: "50% 100%",
       }}
     >

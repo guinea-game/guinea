@@ -4,6 +4,8 @@ import { Text } from "../components/GameText";
 import { APP_MAX_WIDTH, colors, fonts } from "../theme";
 import { AdBadge } from "../components/AdBadge";
 import { LinearGradient } from "expo-linear-gradient";
+import { COMPANION_WALLPAPER_COLOR, CompanionWallpaper } from "../components/CompanionWallpaper";
+import { FadingImage } from "../components/FadingImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ResourceBar } from "../components/ResourceBar";
 import { GameButton } from "../components/GameButton";
@@ -93,10 +95,13 @@ function GoldButton({ label, disabled, onPress, accessibilityLabel }: { label: s
 
 
 const SCENE_EXTRA = 36;
+// How much of the backdrop's foot dissolves into the wallpaper behind it.
+const SCENE_FADE = 28;
 
 export function ShopScreen({ game }: { game: UseGameState }) {
   const [watching, setWatching] = useState<AdKind | null>(null);
   const [tab, setTab] = useState<PackKind>("gem");
+  const [pageHeight, setPageHeight] = useState(0);
   // The backdrop is sized to the screen (the app column is at most APP_MAX_WIDTH wide) and laid
   // out absolutely, so no parent padding or margin can leave a gap at its edges.
   const topInset = useSafeAreaInsets().top;
@@ -117,14 +122,15 @@ export function ShopScreen({ game }: { game: UseGameState }) {
   };
 
   return (
-    <View style={styles.page}>
+    <View style={styles.page} onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}>
+      {/* The 동료 page's wallpaper under the page; the backdrop dissolves into it where it ends. */}
+      {pageHeight > sceneHeight - SCENE_FADE && <CompanionWallpaper width={sceneWidth} top={sceneHeight - SCENE_FADE} height={pageHeight - (sceneHeight - SCENE_FADE)} />}
       {/* The backdrop runs edge to edge and up under the title, dissolving into the page colour
           just above the free-reward panel (like 일일 의뢰); the title, keeper and bubble sit on it. */}
       <View style={{ height: sceneHeight }} />
       <View style={[styles.scene, { width: sceneWidth, height: sceneHeight, paddingTop: 20 + topInset }]}>
-        <Image source={merchantImages.background} style={[styles.sceneImage, { width: sceneWidth, height: sceneHeight }]} resizeMode="cover" />
+        <FadingImage source={merchantImages.background} width={sceneWidth} height={sceneHeight} fade={SCENE_FADE} />
         <LinearGradient colors={["rgba(28, 16, 8, 0.95)", "rgba(28, 16, 8, 0.8)", "rgba(28, 16, 8, 0)"]} locations={[0, 0.6, 1]} style={styles.sceneTopWash} pointerEvents="none" />
-        <LinearGradient colors={["rgba(245, 237, 218, 0)", colors.page]} style={styles.sceneBottomFade} pointerEvents="none" />
         <View style={styles.titleRow}>
           <View style={styles.titleCopy}>
             <Text style={styles.kicker}>SHOP</Text>
@@ -217,13 +223,12 @@ export function ShopScreen({ game }: { game: UseGameState }) {
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 28 },
+  // marginBottom -12 pulls the page over GameScreen's contentContainer paddingBottom, so the wallpaper reaches the end of the scroll.
+  page: { backgroundColor: COMPANION_WALLPAPER_COLOR, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 28, marginBottom: -12 },
   // Out past the page padding on top and both sides; as tall as the backdrop is at full width.
   scene: { position: "absolute", top: 0, left: 0, overflow: "hidden", paddingHorizontal: 16 },
   // Explicit pixel size: percentages on native resolve against the padded content box and left a gap.
-  sceneImage: { position: "absolute", top: 0, left: 0 },
   sceneTopWash: { position: "absolute", top: 0, left: 0, right: 0, height: 170 },
-  sceneBottomFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 56 },
   // Matches ShopTopBar's title block (no back arrow — this shop is a bottom tab of its own).
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   titleCopy: {},

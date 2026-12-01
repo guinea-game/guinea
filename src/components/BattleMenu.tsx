@@ -23,7 +23,7 @@ type RowIcon = { source: number; width: number; height: number; fit?: { x: numbe
 
 export const MENU_ICON_BOX = { width: 52, height: 44 };
 export const MENU_ICON_GAP = 12;
-export const MENU_SIDE = 10;
+export const MENU_SIDE = 16;
 const ROW_PADDING = 6;
 // Where the first button (the bag) starts inside the row — BattleScene aims loot falling
 // out of the scene at it (MENU_SIDE + this from the screen's content edge).

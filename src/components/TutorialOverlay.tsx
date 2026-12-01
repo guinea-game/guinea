@@ -273,7 +273,7 @@ const DIM_COLOR = "rgba(20, 16, 12, 0.6)";
 
 // Four dim panels around the target leave it uncovered (and pressable), with a pulsing
 // gold ring around it and a bouncing arrow pointing in from above (or below, near the top).
-function Spotlight({
+export function Spotlight({
   hole,
   size,
   showcase = false,

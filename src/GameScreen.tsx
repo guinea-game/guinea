@@ -15,13 +15,15 @@ import { UpdateAvailableModal } from "./components/UpdateAvailableModal";
 import { checkForUpdate, type UpdateNotice } from "./state/remoteUpdate";
 import { OfflineRewardModal } from "./components/OfflineRewardModal";
 import { BattleScreen } from "./screens/BattleScreen";
-import { CompanionsScreen } from "./screens/CompanionsScreen";
+import { CompanionsScreen, companionTag } from "./screens/CompanionsScreen";
 import { InventoryScreen } from "./screens/InventoryScreen";
 import { StatsScreen } from "./screens/StatsScreen";
 import { GuideScreen } from "./screens/GuideScreen";
 import { CreditsScreen } from "./screens/CreditsScreen";
 import { BackupScreen } from "./screens/BackupScreen";
 import { WhatsNewModal } from "./components/WhatsNewModal";
+import { CompanionIntroModal } from "./components/CompanionIntroModal";
+import { CompanionGuide } from "./components/CompanionGuide";
 import { ShopScreen } from "./screens/ShopScreen";
 import { SkillsScreen } from "./screens/SkillsScreen";
 import { MilestoneScreen } from "./screens/MilestoneScreen";
@@ -29,6 +31,7 @@ import { KitchenScreen } from "./screens/KitchenScreen";
 import { GroceryScreen } from "./screens/GroceryScreen";
 import { RecipeShopScreen } from "./screens/RecipeShopScreen";
 import { DAILY_LOWER_COLOR, DailyScreen } from "./screens/DailyScreen";
+import { COMPANION_WALLPAPER_COLOR } from "./components/CompanionWallpaper";
 import { TutorialOverlay } from "./components/TutorialOverlay";
 import { BagFullModal } from "./components/BagFullModal";
 import { FirstClearCelebration } from "./components/FirstClearCelebration";
@@ -43,7 +46,7 @@ import { ComicsScreen } from "./screens/ComicsScreen";
 import { measureTarget } from "./components/tutorialTargets";
 import { getOutfitName, type CookGrade } from "./state/buffs";
 import { canCook, getKnownRecipes, getRecipeOffers, hasNewRecipeOffer, RECIPES, ITEM_IMAGES } from "./state/recipes";
-import { isOutfitUnlocked } from "./state/unlocks";
+import { isOutfitUnlocked, OUTFIT_UNLOCK_STAGE } from "./state/unlocks";
 import { BGM_GROUP, getDifficultyStage, getEnemyKind, getPeakAreaStage } from "./state/stages";
 import { setBattleVisible, setBgmTrack } from "./sound";
 import { UpgradeTutorial } from "./components/UpgradeTutorial";
@@ -51,7 +54,7 @@ import { getStatLevel, getUpgradeCost } from "./state/gameMath";
 import { MiniGuide } from "./components/MiniGuide";
 import { AttendanceModal } from "./components/AttendanceModal";
 import { getSkill } from "./state/skills";
-import { food, icons, uiImages } from "./assets";
+import { food, icons, navIcons, uiImages } from "./assets";
 import { ReturnPill } from "./components/ReturnPill";
 import type { GameState, Tab } from "./types";
 import { t } from "./i18n";
@@ -229,7 +232,13 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
   const [attendanceClaimed, setAttendanceClaimed] = useState(false);
   // The update list reopened from the settings (its first, gift-bearing showing is automatic).
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  // The 동료 intro: players who already have companions when they update get the "update" wording;
+  // a new player gets "unlock" once their first companion opens (the kind is fixed at load).
+  const companionsOpen = (state.highestStageNumber ?? state.stageNumber) >= OUTFIT_UNLOCK_STAGE.explorerHamster - 1;
+  const [companionIntroKind, setCompanionIntroKind] = useState<"update" | "unlock" | null>(null);
+  if (game.loaded && companionIntroKind === null) setCompanionIntroKind(companionsOpen ? "update" : "unlock");
   const updateDue = Boolean(game.loaded && game.updateUnseen && state.tutorialDone && Boolean(state.recipeTutorialDone) && !game.offlineSummary && !game.firstClear);
+  const companionIntroDue = Boolean(game.loaded && companionIntroKind && companionsOpen && !state.companionIntroSeen && state.tutorialDone && Boolean(state.recipeTutorialDone) && !updateDue && !whatsNewOpen && !game.offlineSummary && !game.firstClear);
   // A newer app build than this one, per state/remoteUpdate.ts's remote check — separate from
   // updateDue above, which only announces in-app content baked into this same build.
   const [updateNotice, setUpdateNotice] = useState<UpdateNotice | null>(null);
@@ -336,6 +345,8 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
   const stealHintShowing = stealHint && state.selectedTab === "battle";
   const heldLootGuideShowing = Boolean(game.heldLoot && (game.heldLoot.stage === "gold" || game.heldLoot.stage === "items") && state.selectedTab === "battle");
   const firstClearShowing = Boolean(game.firstClear);
+  // A short dimmed walk through the redone 동료 page, once, after the first-time cinematic is done.
+  const companionTipShowing = game.loaded && state.selectedTab === "companions" && Boolean(state.companionIntroSeen) && !state.companionTipSeen && !companionIntroDue && !game.offlineSummary && !game.firstClear;
   const cookCompleteBurstShowing = Boolean(collected && collectedRecipe);
   const backBlockedByOverlay =
     introTutorialShowing ||
@@ -345,6 +356,7 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
     stealHintShowing ||
     heldLootGuideShowing ||
     firstClearShowing ||
+    companionTipShowing ||
     cookCompleteBurstShowing;
 
   // The "나가시겠어요?" check a root-tab back press opens (a <Modal>, so back again closes it).
@@ -390,6 +402,13 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
               )
             }
             gems={state.gems}
+            gold={state.gold}
+            reachedStage={state.highestStageNumber ?? state.stageNumber}
+            onGoStage={(stage) => {
+              // The companions page is a nav tab: offer the way back after jumping to the boss stage.
+              pushReturn({ tab: "companions", label: "동료", icon: navIcons.companions });
+              game.selectStage(stage);
+            }}
             purchasedOutfits={state.purchasedOutfits}
             onPurchase={game.purchaseOutfit}
             progress={state}
@@ -569,10 +588,10 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
       {/* Only the top inset is padded here: the bottom nav runs down into the home-indicator
           area itself (see BottomNavigation), so no strip of bare background shows under it. */}
       {/* The shop draws its own backdrop up under the status bar, so it takes the top inset itself. */}
-      <SafeAreaView style={styles.frame} edges={state.selectedTab === "shop" ? [] : ["top"]}>
+      <SafeAreaView style={styles.frame} edges={state.selectedTab === "shop" || state.selectedTab === "companions" ? [] : ["top"]}>
 
         {/* 일일 의뢰 draws the header inside its own page, over the restaurant (see below); the shop shows only gold and gems beside its title. */}
-        {state.selectedTab !== "daily" && state.selectedTab !== "shop" && (
+        {state.selectedTab !== "daily" && state.selectedTab !== "shop" && state.selectedTab !== "companions" && (
           <View style={state.selectedTab === "battle" && [styles.battleHeader, styles.battleHeaderWrap]}>
             {headerElement}
           </View>
@@ -589,7 +608,7 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
             // A tap on a button while a search box's keyboard is up presses the button (and the
             // keyboard closes) — instead of the first tap only dismissing the keyboard.
             keyboardShouldPersistTaps="handled"
-            style={[styles.content, state.selectedTab === "daily" && { backgroundColor: DAILY_LOWER_COLOR }]}
+            style={[styles.content, state.selectedTab === "daily" && { backgroundColor: DAILY_LOWER_COLOR }, (state.selectedTab === "companions" || state.selectedTab === "shop") && { backgroundColor: COMPANION_WALLPAPER_COLOR }]}
             contentContainerStyle={styles.contentContainer}
           >
             {renderContent()}
@@ -617,6 +636,7 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
             />
           </View>
         )}
+        {companionTipShowing && <CompanionGuide onFinish={() => setState((previous) => ({ ...previous, companionTipSeen: true }))} />}
         <BottomNavigation selected={state.selectedTab} onSelect={onSelectTab} badges={{ kitchen: newRecipeOffer }} />
         {exitConfirmOpen && (
           <ConfirmModal
@@ -667,10 +687,21 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
             }}
           />
         )}
-        {updateNotice && !updateDue && !whatsNewOpen && state.tutorialDone && Boolean(state.recipeTutorialDone) && !game.offlineSummary && !game.firstClear && (
+        {companionIntroDue && companionIntroKind && (
+          <CompanionIntroModal
+            kind={companionIntroKind}
+            tag={companionTag(state.equippedOutfit, state)}
+            outfit={state.equippedOutfit}
+            onSwitchTab={() => onSelectTab("companions")}
+            onDone={() => {
+              setState((previous) => ({ ...previous, companionIntroSeen: true }));
+            }}
+          />
+        )}
+        {updateNotice && !updateDue && !whatsNewOpen && !companionIntroDue && state.tutorialDone && Boolean(state.recipeTutorialDone) && !game.offlineSummary && !game.firstClear && (
           <UpdateAvailableModal notice={updateNotice} onClose={dismissUpdateNotice} />
         )}
-        {game.loaded && (game.attendanceReady || attendanceClaimed) && !attendanceClosed && !updateDue && !whatsNewOpen && !updateNotice && state.tutorialDone && state.recipeTutorialDone && !game.offlineSummary && !game.firstClear && (
+        {game.loaded && (game.attendanceReady || attendanceClaimed) && !attendanceClosed && !updateDue && !whatsNewOpen && !companionIntroDue && !updateNotice && state.tutorialDone && state.recipeTutorialDone && !game.offlineSummary && !game.firstClear && (
           <AttendanceModal
             dayIndex={game.attendanceDay}
             goldFor={game.attendanceGold}

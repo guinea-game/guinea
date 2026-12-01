@@ -173,6 +173,10 @@ export interface GameState {
   stageMiniBossesSaved?: Record<string, number>;
   // 업데이트 소식: the LATEST_UPDATE id this player has seen (and got the gift for).
   seenUpdate?: string;
+  // The 동료 intro popup (CompanionIntroModal) was shown and closed.
+  companionIntroSeen?: boolean;
+  // The one-line hint about the redone 동료 page (CompanionTip) was shown and dismissed.
+  companionTipSeen?: boolean;
   // Daily attendance: days claimed in all (the 7-day cycle is claimed % 7) and the local
   // date of the last claim. Missing until the first claim.
   attendance?: { claimed: number; lastDay: string };

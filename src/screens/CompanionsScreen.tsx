@@ -1,22 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "../components/GameText";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, fonts } from "../theme";
-import { companionSkillImages, creamSlices, food, frameImages, icons, images, kit, shardImageForLevel, shopKit, skillImages, statIcons, uiImages } from "../assets";
+import { APP_MAX_WIDTH, colors, fonts } from "../theme";
+import { FadingImage } from "../components/FadingImage";
+import { CompanionSpeech } from "../components/CompanionSpeech";
+import { CompanionNameTag, CompanionUpgradeButton, type CompanionTag } from "../components/CompanionNameTag";
+import { COMPANION_WALLPAPER_COLOR, CompanionWallpaper } from "../components/CompanionWallpaper";
+import { companionDivider, companionHomeBackground, companionSkillImages, food, goldKit, icons, kit, shardImageForLevel, skillImages, statIcons, uiImages } from "../assets";
+import { getCompanionSaying, getCompanionSayingCount } from "../state/companionSayings";
 import { COMPANION_SKILL_NAMES, COMPANION_SKILL_SUMMARIES } from "../state/companionSkills";
 import { EnemySprite } from "../components/EnemySprite";
-import { Panel } from "../components/NineSlice";
-import { PageHeading } from "../components/PageHeading";
-import { GameButton } from "../components/GameButton";
+import { NineSlice, Panel } from "../components/NineSlice";
 import { ProgressBar } from "../components/ProgressBar";
 import { CharacterSprite } from "../components/CharacterSprite";
 import {
   getOutfitName,
   getOutfitStats,
   isGumihoRevealed,
-  OUTFIT_GROWTH_HINT,
   OUTFIT_FORCED_MANUAL,
   OUTFIT_NO_OFFLINE,
   OUTFIT_SURE_DROPS,
@@ -25,12 +28,15 @@ import {
   describeEffectParts,
 } from "../state/buffs";
 import type { BuffEffect } from "../state/buffs";
+import { tutorialRef } from "../components/tutorialTargets";
+import { gridSpriteFit } from "../components/companionGridFit";
+import { StrokedText } from "../components/StrokedText";
 import { LockBadge } from "../components/LockBadge";
-import { BOX_RESCUE_OUTFITS, getOutfitGemPrice, isOutfitUnlocked, OUTFIT_EARLY_UNLOCK_GEMS, OUTFIT_GEM_PRICE, OUTFIT_LOOP_GRANT, OUTFIT_UNLOCK_STAGE } from "../state/unlocks";
+import { getOutfitGemPrice, isOutfitUnlocked, OUTFIT_GEM_PRICE, OUTFIT_UNLOCK_STAGE } from "../state/unlocks";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { COMPANION_MAX_LEVEL, COMPANION_SHARD_STAGE, getCompanionLevel, getCompanionShards, getShardCost, SHARDS_PER_BOSS } from "../state/progression";
+import { COMPANION_MAX_LEVEL, COMPANION_SHARD_STAGE, getCompanionLevel, getCompanionShards, getShardCost } from "../state/progression";
 import { getCompanionLevelCap } from "../state/lab";
-import { BOSS_NAME, getEnemyKind, getStageCode } from "../state/stages";
+import { BOSS_NAME, getEnemyKind, getStageCode, STAGES } from "../state/stages";
 import type { GameState, Outfit } from "../types";
 import { t } from "../i18n";
 
@@ -285,10 +291,6 @@ export const COMPANIONS: { outfit: Outfit; name: string; blurb: string; detail: 
   },
 ];
 
-// witchGini's extra " · 모든 공격이 마법" suffix on its detail (baked in above) — translated
-// separately so the live companionDetail() call at display time can append it too.
-const WITCH_EXTRA_DETAIL = "모든 공격이 마법";
-
 // 기니상자 전용 코스메틱 동료(BOX_RESCUE_OUTFITS) 전부가 쓰는 공용 문구 — companionDetail은
 // 쓸 게 없으면 "동료 없이 다닐 때"(장비 안 한 기본값 문구)로 빠지는데, 진짜로 장비 중인 동료에
 // 쓰면 헷갈려서 이걸로 대체한다.
@@ -306,51 +308,172 @@ function transparentGiniDetail() {
   );
 }
 
-// One fact about a companion on a soft cream plate: a small label over its value.
-function InfoTile({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <Panel slice={creamSlices.cell} scale={0.2} style={styles.tile}>
-      <Text style={styles.tileLabel}>{label}</Text>
-      <View style={styles.tileFacts}>{children}</View>
-    </Panel>
-  );
+// The info panel over the room. Everything about shards in one card (the bar and upgrade
+// button, where they come from, what each level gives), then the signature skill: icon and
+// name as the heading, its description under it.
+// How much one level changes it, as "+4.5초" or "-4.5초": the change between the first numbers in
+// the two effect texts (minus when the number goes down, e.g. -60초 → -64.5초), with the unit
+// that follows the number ("초", "%", "배").
+function gainBetween(now: string, next: string) {
+  const number = /[+\-]?\d+(?:\.\d+)?/;
+  const a = now.match(number);
+  const b = next.match(number);
+  if (!a || !b) return "";
+  const change = Number(b[0]) - Number(a[0]);
+  const diff = Math.abs(change);
+  const unit = next.slice((b.index ?? 0) + b[0].length).trim().split(/\s/)[0];
+  return `${change < 0 ? "-" : "+"}${Number(diff.toFixed(2))}${unit}`;
 }
 
-// Puffs of smoke around the preview while the companion swaps outfits, then a little pop.
-const PUFFS = [
-  { x: -30, y: -10 },
-  { x: 28, y: -18 },
-  { x: -18, y: 26 },
-  { x: 24, y: 20 },
-  { x: 0, y: -34 },
-];
-
-function OutfitSwap({ animate, children }: { animate: boolean; children: React.ReactNode }) {
-  const pop = useSharedValue(animate ? 0 : 1);
-  useEffect(() => {
-    if (animate) pop.value = withDelay(180, withSequence(withTiming(1.15, { duration: 180, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 140 })));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, pop.value * 2), transform: [{ scale: pop.value }] }));
+function CompanionInfoPanel({
+  outfit,
+  level,
+  tag,
+  onUpgrade,
+  reachedStage,
+  onGoStage,
+}: {
+  outfit: Outfit;
+  level: number;
+  tag: CompanionTag;
+  onUpgrade: () => void;
+  reachedStage: number;
+  onGoStage: (stage: number) => void;
+}) {
+  const shardStage = COMPANION_SHARD_STAGE[outfit];
+  const shardKind = getEnemyKind(shardStage);
+  const reached = shardStage <= reachedStage;
+  // What changes between this level and the next, as [now, next] pairs.
+  const nowEffects = companionEffects(outfit, level);
+  const nextEffects = tag.maxed || level + 1 > COMPANION_MAX_LEVEL ? [] : companionEffects(outfit, level + 1);
+  const levelChanges = nowEffects.flatMap((effect, index) => (nextEffects[index] && nextEffects[index].text !== effect.text ? [[effect, nextEffects[index]] as const] : []));
+  // Two pages to swipe between (effects with the signature skill, then the shards), dots under them.
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const scroller = useRef<ScrollView>(null);
+  // The pager is as tall as the taller page's content (measured), so neither page has dead space.
+  const [heights, setHeights] = useState<number[]>([0, 0]);
+  const measure = (index: number) => (event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.height;
+    setHeights((previous) => (previous[index] === next ? previous : previous.map((value, at) => (at === index ? next : value))));
+  };
+  const pagerHeight = Math.max(...heights, 1);
+  const pageStyle = [styles.infoPage, { width, height: pagerHeight }];
+  const labels = [t("모험 효과와 전용 스킬", "Effects and Skill"), t("기니의 조각", "Gini's Shards")];
   return (
-    <View style={styles.swap}>
-      {animate && PUFFS.map((puff, index) => <SmokePuff key={index} {...puff} />)}
-      <Animated.View style={style}>{children}</Animated.View>
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {width > 0 && (
+        <ScrollView
+          ref={scroller}
+          horizontal
+          pagingEnabled
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / width))}
+          style={{ height: pagerHeight }}
+        >
+          <View style={pageStyle}>
+            <View onLayout={measure(0)}>
+              <View style={styles.topRow}>
+                <View style={styles.sideCol}>
+                          <Text style={styles.tileLabel}>{t("모험 효과", "Adventure Effects")}</Text>
+                          <View style={styles.colBody}>
+                            <View style={styles.tileFacts}>
+                              {companionEffects(outfit, level).map((effect) => (
+                                <IconFact key={effect.text} icon={effect.icon} caption={effect.text} />
+                              ))}
+                            </View>
+                          </View>
+                </View>
+                <View style={styles.vRule} />
+                <View style={styles.sideCol}>
+                          <Text style={styles.tileLabel}>{t("전용 스킬", "Signature Skill")}</Text>
+                          <View style={styles.colBody}>
+                            <View style={styles.skillHeadRow}>
+                              <Image source={companionSkillImages[outfit]} style={styles.skillIcon} />
+                              <View style={styles.skillCopy}>
+                                <Text style={styles.skillNameLeft}>{t(COMPANION_SKILL_NAMES[outfit])}</Text>
+                                <Text style={styles.skillDescLeft}>{t(COMPANION_SKILL_SUMMARIES[outfit])}</Text>
+                              </View>
+                            </View>
+                          </View>
+                </View>
+              </View>
+            </View>
+          </View>
+          <View style={pageStyle}>
+            <View onLayout={measure(1)}>
+              <View style={styles.shardSection}>
+                <View style={styles.shardMain}>
+                  <View style={styles.shardTitleRow}>
+                    <Image source={shardImageForLevel(tag.level)} style={styles.shardTitleIcon} />
+                    <Text style={styles.shardTitle}>{t("기니의 조각", "Gini's Shards")}</Text>
+                  </View>
+                  <View style={styles.colBody}>
+                    {/* The level lines and the bar share one width: the bar is as wide as the lines above it. */}
+                    <View style={styles.shardFit}>
+                      {levelChanges.length === 0 ? (
+                        <Text style={styles.levelLine}>{tag.maxed ? t("최고 레벨이에요", "Max level") : t("레벨이 올라도 달라지는 효과가 없어요", "Levels change nothing")}</Text>
+                      ) : (
+                        levelChanges.map(([now, next]) => (
+                      <View key={now.text} style={styles.levelStack}>
+                <Text style={styles.levelNextTitle}>{t("레벨업", "Level Up")}</Text>
+                {/* The effect as it is now, and in red how much the next level adds to it. */}
+                <Text style={styles.levelNext}>
+                  {now.text}
+                  <Text style={styles.levelGain}>{` (${gainBetween(now.text, next.text)})`}</Text>
+                </Text>
+              </View>
+                    ))
+                      )}
+                      <View style={styles.barRow}>
+                        <Text style={styles.barLevel}>{`Lv.${level}`}</Text>
+                        <ProgressBar progress={tag.progress} fill={tag.fill} height={24} label={tag.barLabel} style={styles.shardBar} />
+                        {!tag.maxed && <CompanionUpgradeButton compact tag={tag} onUpgrade={onUpgrade} />}
+                      </View>
+                    </View>
+                  </View>
+                </View>
+                <View style={styles.shardSource}>
+                  <Text style={styles.subLabel}>{t(`${BOSS_NAME[shardKind]} 드랍`, `${t(BOSS_NAME[shardKind])} Drop`)}</Text>
+                  <View style={styles.dropSprite}>
+                    <EnemySprite boss kind={shardKind} animation="idle" size={72} restartKey={`shard-${outfit}`} />
+                  </View>
+                  <Pressable
+                    disabled={!reached}
+                    onPress={() => onGoStage(shardStage)}
+                    accessibilityRole="button"
+                    accessibilityLabel={reached ? t(`${STAGES[shardStage].area}(으)로 이동`, `Go to ${t(STAGES[shardStage].area)}`) : t(`${STAGES[shardStage].area}, 아직 못 가요`, `${t(STAGES[shardStage].area)}, not reached yet`)}
+                    hitSlop={4}
+                    style={({ pressed }) => [styles.stageChip, !reached && styles.stageChipLocked, pressed && styles.stageChipPressed]}
+                  >
+                    <Text style={[styles.stageChipText, !reached && styles.stageChipTextLocked]} numberOfLines={2}>
+                      {getStageCode(shardStage)} {t(STAGES[shardStage].area)}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      )}
+      <View style={styles.dots}>
+        {labels.map((label, index) => (
+          <Pressable
+            key={label}
+            hitSlop={8}
+            onPress={() => {
+              setPage(index);
+              scroller.current?.scrollTo({ x: index * width, animated: true });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            style={[styles.dot, index === page && styles.dotActive]}
+          />
+        ))}
+      </View>
     </View>
   );
-}
-
-function SmokePuff({ x, y }: { x: number; y: number }) {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    t.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.quad) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const style = useAnimatedStyle(() => ({
-    opacity: (1 - t.value) * 0.9,
-    transform: [{ translateX: x * t.value }, { translateY: y * t.value }, { scale: 0.5 + t.value * 1.1 }],
-  }));
-  return <Animated.View style={[styles.puff, style]} pointerEvents="none" />;
 }
 
 // The padlock of a newly joined companion jumps, spins off and fades away.
@@ -371,39 +494,25 @@ function BreakingLock() {
   );
 }
 
-const PREVIEW_SPRITE_SIZE = 108;
-// Height / width of the battle backgrounds (1168x880).
-const BACKDROP_ASPECT = 880 / 1168;
-
-// How a still-locked companion joins, for its ??? card.
-function unlockCondition(outfit: Outfit) {
-  const gemOnlyPrice = OUTFIT_GEM_PRICE[outfit];
-  const loopGrant = OUTFIT_LOOP_GRANT[outfit];
-  if (gemOnlyPrice !== undefined) {
-    return loopGrant !== undefined
-      ? t(
-          `보석 ${gemOnlyPrice}개로 해금 · ${loopGrant}회차 완료 시 무료 합류`,
-          `Unlock for ${gemOnlyPrice} gems · joins free after loop ${loopGrant}`,
-          `宝石${gemOnlyPrice}個で解放・${loopGrant}周目クリアで無料加入`,
-          `花费${gemOnlyPrice}颗宝石解锁·完成第${loopGrant}周目后免费加入`,
-        )
-      : t(`보석 ${gemOnlyPrice}개로 해금`, `Unlock for ${gemOnlyPrice} gems`, `宝石${gemOnlyPrice}個で解放`, `花费${gemOnlyPrice}颗宝石解锁`);
-  }
-  if (loopGrant !== undefined)
-    return t(`${loopGrant}회차 완료 시 합류`, `Joins after loop ${loopGrant}`, `${loopGrant}周目クリアで加入`, `完成第${loopGrant}周目后加入`);
-  if (BOX_RESCUE_OUTFITS.includes(outfit))
-    return t(
-      "4회차부터, 회차를 마칠 때 기니상자에서 무작위로 발견",
-      "Found at random from the Gini Box, starting loop 4's clear",
-      "4周目から、周回クリア時にギニー箱からランダムに発見",
-      "从第4周目开始，通关时从吉妮宝箱中随机发现",
-    );
-  return t(
-    `${OUTFIT_UNLOCK_STAGE[outfit]}스테이지 도달 시 합류 · 보석 ${OUTFIT_EARLY_UNLOCK_GEMS}개로 미리 해금`,
-    `Joins on reaching stage ${OUTFIT_UNLOCK_STAGE[outfit]} · unlock early for ${OUTFIT_EARLY_UNLOCK_GEMS} gems`,
-    `ステージ${OUTFIT_UNLOCK_STAGE[outfit]}到達で加入・宝石${OUTFIT_EARLY_UNLOCK_GEMS}個で先行解放`,
-    `抵达第${OUTFIT_UNLOCK_STAGE[outfit]}关后加入·花费${OUTFIT_EARLY_UNLOCK_GEMS}颗宝石提前解锁`,
-  );
+// The name tag under the companion in the room: name, level and shards toward the next level.
+export function companionTag(outfit: Outfit, progress: Pick<GameState, "companionLevels" | "companionShards" | "labUnlocked" | "bossesCleared">): CompanionTag {
+  const level = getCompanionLevel(progress, outfit);
+  const shards = getCompanionShards(progress, outfit);
+  const shardCost = getShardCost(level);
+  const trueMax = level >= COMPANION_MAX_LEVEL;
+  const maxed = level >= getCompanionLevelCap(progress);
+  const pendingLabUnlock = maxed && !trueMax;
+  return {
+    name: getCompanionName(outfit, progress),
+    level,
+    progress: maxed ? 100 : Math.min(100, (shards / shardCost) * 100),
+    fill: trueMax ? "blue" : pendingLabUnlock ? "gold" : shards >= shardCost ? "green" : "gold",
+    barLabel: trueMax ? t("최고 레벨", "Max") : pendingLabUnlock ? t("연구소 필요", "Lab Needed") : `${shards} / ${shardCost}`,
+    line: getCompanionSaying(outfit),
+    maxed,
+    canUpgrade: !maxed && shards >= shardCost,
+    levelLabel: trueMax ? t(`Lv.${level} 최고`, `Lv.${level} Max`) : `Lv.${level}`,
+  };
 }
 
 export function getCompanionName(outfit: Outfit, state: Pick<GameState, "bossesCleared">) {
@@ -417,6 +526,9 @@ export function CompanionsScreen({
   outfitsSeen,
   onSeen,
   gems,
+  gold,
+  reachedStage,
+  onGoStage,
   purchasedOutfits,
   onPurchase,
   onOpenShop,
@@ -436,217 +548,167 @@ export function CompanionsScreen({
   onSeen: (outfits: Outfit[]) => void;
   // For gem-bought companions — any stage one unlocked early (OUTFIT_EARLY_UNLOCK_GEMS).
   gems: number;
+  gold: number;
+  // The furthest stage reached (0-based), and going to one: the info panel's shard-drop chip jumps to that boss stage.
+  reachedStage: number;
+  onGoStage: (stage: number) => void;
   purchasedOutfits: Outfit[] | undefined;
   onPurchase: (outfit: Outfit) => void;
   onOpenShop: () => void;
 }) {
-  const equippedItem = COMPANIONS.find((item) => item.outfit === equippedOutfit) ?? COMPANIONS[0];
   // egenGini shows as "꽃잎기니" until her own stage's boss falls, then "구미호기니" — see buffs.ts's getOutfitName.
   const companionDisplay = (item: (typeof COMPANIONS)[number]) =>
     item.revealedName && isGumihoRevealed(progress) ? { name: item.revealedName, blurb: item.revealedBlurb ?? item.blurb } : { name: item.name, blurb: item.blurb };
-  const [previewWidth, setPreviewWidth] = useState(0);
   // A locked companion whose gem button was tapped: confirm before spending.
   const [buying, setBuying] = useState<Outfit | null>(null);
   const unlockedNow = COMPANIONS.filter((item) => isOutfitUnlocked(item.outfit, highestStageNumber, purchasedOutfits)).map((item) => item.outfit);
   // Unlocked since the last visit: their padlock breaks open this time.
   const [freshlyUnlocked] = useState(() => (outfitsSeen ? unlockedNow.filter((outfit) => !outfitsSeen.includes(outfit)) : []));
-  const [outfitOnArrival] = useState(equippedOutfit);
   const latest = useRef({ unlockedNow, onSeen });
   useEffect(() => {
     latest.current = { unlockedNow, onSeen };
   });
   useEffect(() => () => latest.current.onSeen(latest.current.unlockedNow), []);
 
-  return (
-    <View style={styles.page}>
-      <PageHeading kicker="FRIENDS" title={t("동료", "Companions")} description={t("혼자보다 덜 쓸쓸하고, 조금 더 세다.", "Less lonely than alone, and a little stronger.")} />
+  const [pageHeight, setPageHeight] = useState(0);
+  // The room flips from the companion standing on the rug to a panel of its details.
+  const [infoOpen, setInfoOpen] = useState(false);
+  // Which of the companion's three lines is in the bubble: tapping it (or the companion) moves on
+  // to the next; a different companion starts from its first again.
+  const [lineAt, setLineAt] = useState<{ outfit: Outfit; index: number }>({ outfit: equippedOutfit, index: 0 });
+  const lineIndex = lineAt.outfit === equippedOutfit ? lineAt.index : 0;
+  const nextLine = () => setLineAt({ outfit: equippedOutfit, index: (lineIndex + 1) % getCompanionSayingCount(equippedOutfit) });
+  const topInset = useSafeAreaInsets().top;
+  const sceneWidth = Math.min(useWindowDimensions().width, APP_MAX_WIDTH);
+  // The whole room, down to the rug the equipped companion stands on.
+  // Three companion tiles per row inside the page's 16px side padding.
+  const tileSize = Math.floor((sceneWidth - 32 - GRID_GAP * 2) / 3);
+  const { height: sceneHeight, spriteLeft, spriteTop, plateTop, barTop, headTop, imageTop, imageHeight, imageBottom, wallpaperTop } = companionRoomLayout(sceneWidth, topInset);
+  const dividerHeight = (sceneWidth * companionDivider.height) / companionDivider.width;
+  // The list's heading sits a quarter as far under the divider plank as it used to (the page
+  // starts its content 20px down, so the spacer above it is this minus 20), and the same gap
+  // again between it and the companions, so it is centred between the plank and the grid.
+  const dividerBottom = imageBottom + dividerHeight / 2;
+  const titleGap = (sceneHeight + 4 - dividerBottom) / 4;
+  const titleTop = dividerBottom + titleGap;
 
-      {/* Wooden frame around a slice of the forest stage, with the companion standing on its
-          ground and a dark scrim behind the copy that fades out toward the right. */}
-      <Panel slice={shopKit.frameWide} scale={0.32} style={styles.previewFrame}>
-        <View style={styles.preview} onLayout={(event) => setPreviewWidth(event.nativeEvent.layout.width)}>
-          {previewWidth > 0 && (
-            <Image
-              source={images.battleBackground}
-              resizeMode="stretch"
-              style={[styles.previewBackdrop, { width: previewWidth, height: previewWidth * BACKDROP_ASPECT }]}
-            />
-          )}
-          <LinearGradient
-            colors={["#14100ce6", "#14100cb3", "#14100c00"]}
-            locations={[0, 0.45, 0.78]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.previewScrim}
-            pointerEvents="none"
-          />
-          <View style={styles.previewCopy}>
-            <Text style={styles.previewTitle}>{t(companionDisplay(equippedItem).name)}</Text>
-            <Text style={styles.previewBlurb}>{t(companionDisplay(equippedItem).blurb)}</Text>
-            <Text style={styles.previewSub}>
-              {equippedItem.outfit === "witchGini"
-                ? `${companionDetail(equippedItem.outfit, getCompanionLevel(progress, equippedItem.outfit))} · ${t(WITCH_EXTRA_DETAIL, "Every attack is magic")}`
-                : equippedItem.outfit === "transparentGini"
-                  ? transparentGiniDetail()
-                  : // companionDetail falls back to "동료 없이 다닐 때" (meant for having none
-                    // equipped at all) when there's nothing to list — wrong message for a real,
-                    // equipped companion that's just permanently statless.
-                    BOX_RESCUE_OUTFITS.includes(equippedItem.outfit)
-                    ? noEffectDetail()
-                    : companionDetail(equippedItem.outfit, getCompanionLevel(progress, equippedItem.outfit))}
-            </Text>
-          </View>
-          <View style={styles.previewSprite}>
-            <OutfitSwap key={equippedOutfit} animate={equippedOutfit !== outfitOnArrival}>
-              <CharacterSprite outfit={equippedOutfit} animation="idle" size={PREVIEW_SPRITE_SIZE} restartKey={equippedOutfit} />
-            </OutfitSwap>
+  return (
+    <View style={styles.page} onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}>
+      {pageHeight > wallpaperTop && <CompanionWallpaper width={sceneWidth} top={wallpaperTop} height={pageHeight - wallpaperTop} />}
+      {/* Like the shop: the room illustration runs edge to edge up under the status bar behind the
+          heading, darkened on top for the text and dissolving into the page colour below. */}
+      <View style={{ height: titleTop - 20 }} />
+      <View style={[styles.scene, { width: sceneWidth, height: sceneHeight, paddingTop: 20 + topInset }]}>
+        <FadingImage source={companionHomeBackground} width={sceneWidth} height={imageHeight} top={imageTop} fade={ROOM_FADE} />
+        <LinearGradient colors={["rgba(28, 16, 8, 0.95)", "rgba(28, 16, 8, 0.8)", "rgba(28, 16, 8, 0)"]} locations={[0, 0.6, 1]} style={styles.sceneTopWash} pointerEvents="none" />
+        <View style={styles.titleRow}>
+          <View style={styles.titleCopy}>
+            <Text style={styles.kicker}>FRIENDS</Text>
+            <Text style={styles.title}>{t("동료", "Companions")}</Text>
           </View>
         </View>
-      </Panel>
+        {!infoOpen && (
+          <Pressable onPress={nextLine} accessibilityRole="button" accessibilityLabel={t("대사 넘기기", "Next line")} style={{ position: "absolute", left: spriteLeft, top: spriteTop }}>
+            <CharacterSprite outfit={equippedOutfit} animation="idle" size={SCENE_SPRITE} restartKey={equippedOutfit} />
+          </Pressable>
+        )}
+        {infoOpen && (
+          // A full-height slot over the room, so the panel sits at the middle of the illustration.
+          <View style={styles.infoSlot} pointerEvents="box-none">
+            <View style={styles.infoPanel}>
+              <View style={styles.infoPanelBg} pointerEvents="none">
+                <NineSlice slice={kit.panel} scale={0.4} />
+              </View>
+              <CompanionInfoPanel outfit={equippedOutfit} level={getCompanionLevel(progress, equippedOutfit)} tag={companionTag(equippedOutfit, progress)} onUpgrade={() => onUpgrade(equippedOutfit)} reachedStage={reachedStage} onGoStage={onGoStage} />
+            </View>
+          </View>
+        )}
+        <CompanionNameTag
+          tag={companionTag(equippedOutfit, progress)}
+          plateTop={plateTop}
+          barTop={barTop}
+          onUpgrade={() => onUpgrade(equippedOutfit)}
+          onInfo={() => setInfoOpen((open) => !open)}
+          infoOpen={infoOpen}
+          withBar={!infoOpen}
+        />
+        {!infoOpen && <CompanionSpeech line={getCompanionSaying(equippedOutfit, lineIndex)} maxWidth={sceneWidth - 24} tailTipY={headTop} onPress={nextLine} tutorialId="companion-bubble" />}
+      </View>
+      {/* The wooden plank where the room ends and the wallpaper begins, centred on that edge. Drawn wider than the screen so its two metal rivets fall off the ends. */}
+      <View style={{ position: "absolute", left: 0, top: imageBottom - dividerHeight / 2, width: sceneWidth, height: dividerHeight, overflow: "hidden" }} pointerEvents="none">
+        <Image source={companionDivider.source} style={{ position: "absolute", left: -sceneWidth * 0.1, width: sceneWidth * 1.2, height: dividerHeight }} />
+      </View>
 
+      {/* Every companion, three to a row, as a gold-trimmed square with just the companion in it.
+          The one along on the journey sits in a darker (brown) square marked "모험 중"; tap any
+          other to bring it along. A still-locked one is a black silhouette, and a gem-bought one
+          asks first. */}
+      <Text ref={tutorialRef("companion-grid")} style={[styles.gridTitle, { marginBottom: titleGap }]}>{t("동료 기니", "Companion Ginis")}</Text>
       <View style={styles.list}>
         {COMPANIONS.map((item) => {
           const equipped = item.outfit === equippedOutfit;
-          const unlockStage = OUTFIT_UNLOCK_STAGE[item.outfit];
           const gemPrice = getOutfitGemPrice(item.outfit);
-          const loopGrant = OUTFIT_LOOP_GRANT[item.outfit];
           const locked = !equipped && !isOutfitUnlocked(item.outfit, highestStageNumber, purchasedOutfits);
           const affordable = gemPrice !== undefined && gems >= gemPrice;
-          const level = getCompanionLevel(progress, item.outfit);
-          const shards = getCompanionShards(progress, item.outfit);
-          const shardCost = getShardCost(level);
-          const trueMax = level >= COMPANION_MAX_LEVEL;
-          // Soft-capped at Lv.5 until 연구소's 동료 승급 한계 해제 is researched (lab.ts).
-          const maxed = level >= getCompanionLevelCap(progress);
-          const pendingLabUnlock = maxed && !trueMax;
-          const canUpgrade = !locked && !maxed && shards >= shardCost;
+          const canTap = !equipped && (!locked || (gemPrice !== undefined && affordable));
           return (
-            <Panel slice={equipped ? kit.panel : kit.inset} style={styles.card} key={item.outfit}>
-              <View style={styles.cardHead}>
-              <View>
-                {/* Portrait in a wood ring (gold for the one along now). A locked companion
-                    is just a black silhouette — no name, no blurb, no effects; when it joins
-                    is on its button instead. */}
-                <View style={styles.avatar}>
-                  <Image source={equipped ? frameImages.ringGold : frameImages.ringWood} style={styles.avatarRing} />
-                  <View style={styles.avatarInner}>
-                    <CharacterSprite outfit={item.outfit} animation="idle" size={46} restartKey={item.outfit} tintColor={locked ? "#000" : undefined} />
-                  </View>
-                </View>
-                {freshlyUnlocked.includes(item.outfit) && <BreakingLock />}
-              </View>
-              <View style={styles.cardCopy}>
-                <Text style={styles.cardStrong}>{locked ? "???" : t(companionDisplay(item).name)}</Text>
-                {locked ? (
-                  // The one thing a locked companion does say: how to get it.
-                  <Text style={styles.cardBlurb}>{unlockCondition(item.outfit)}</Text>
-                ) : (
-                  <Text style={styles.cardBlurb}>{t(companionDisplay(item).blurb)}</Text>
+            <Pressable
+              key={item.outfit}
+              disabled={!canTap}
+              onPress={() => (locked ? setBuying(item.outfit) : onEquip(item.outfit))}
+              accessibilityRole="button"
+              accessibilityLabel={
+                equipped ? t(`${companionDisplay(item).name}, 모험 중`, `${t(companionDisplay(item).name)}, on the journey`) : locked ? t("아직 모르는 동료", "Locked companion") : t(`${companionDisplay(item).name} 모험 합류`, `Bring ${t(companionDisplay(item).name)} along`)
+              }
+              style={({ pressed }) => [{ width: tileSize, height: tileSize }, pressed && styles.gridTilePressed]}
+            >
+              <Panel slice={equipped ? goldKit.squareBrown : goldKit.squareCream} scale={GRID_FRAME_SCALE} style={styles.gridFrame}>
+                <CharacterSprite outfit={item.outfit} animation="idle" size={tileSize - GRID_PAD * 2} still tintColor={locked ? "#000" : undefined} {...gridSpriteFit(item.outfit, tileSize - GRID_PAD * 2)} />
+                {/* The cream frame's top-centre diamond, back at its own size (it stretched as part of the frame). */}
+                {!equipped && (
+                  <Image
+                    source={goldKit.squareCreamDiamond.source}
+                    style={{ position: "absolute", top: goldKit.squareCreamDiamond.y * GRID_FRAME_SCALE, left: tileSize / 2 - (goldKit.squareCreamDiamond.width * GRID_FRAME_SCALE) / 2, width: goldKit.squareCreamDiamond.width * GRID_FRAME_SCALE, height: goldKit.squareCreamDiamond.height * GRID_FRAME_SCALE }}
+                  />
                 )}
-              </View>
-              {locked && gemPrice !== undefined ? (
-                // Short of gems: just greyed out (no detour to the shop).
-                <GameButton
-                  variant={affordable ? "beige" : "gray"}
-                  disabled={!affordable}
-                  onPress={() => setBuying(item.outfit)}
-                  style={styles.equipButton}
-                  textStyle={styles.equipButtonText}
-                  accessibilityLabel={t(`보석 ${gemPrice}개로 동료 열기`, `Unlock companion for ${gemPrice} gems`)}
-                >
-                  <View style={styles.gemCost}>
+                {/* Along on the journey: marked at the top. A gem-bought one still locked shows its price there. */}
+                {equipped && (
+                  <View style={styles.gridTop}>
+                    <StrokedText style={styles.gridTag} strokeColor="#5a2f0e" strokeWidth={1.5}>
+                      {t("모험 중", "On Journey")}
+                    </StrokedText>
+                  </View>
+                )}
+                {locked && gemPrice !== undefined && (
+                  <View style={styles.gridTop}>
                     <Image source={uiImages.crystal} style={styles.gemIcon} />
-                    <Text style={[styles.gemButtonText, !affordable && styles.gemButtonTextOff]}>{t(`${gemPrice}개로 열기`, `Unlock for ${gemPrice}`)}</Text>
+                    <Text style={[styles.gemButtonText, !affordable && styles.gemButtonTextOff]}>{gemPrice}</Text>
                   </View>
-                </GameButton>
-              ) : (
-                <GameButton
-                  variant={equipped ? "green" : locked ? "gray" : "beige"}
-                  disabled={locked}
-                  onPress={() => onEquip(item.outfit)}
-                  style={styles.equipButton}
-                  textStyle={styles.equipButtonText}
-                >
-                  {equipped
-                    ? t("모험 중", "On the Journey")
-                    : locked
-                      ? loopGrant !== undefined
-                        ? t(`${loopGrant}회차 완료`, `Loop ${loopGrant} Complete`)
-                        : t(`${unlockStage}스테이지`, `Stage ${unlockStage}`)
-                      : t("모험 합류", "Join the Journey")}
-                </GameButton>
-              )}
-              </View>
-              {/* 승급: the shard badge (its colour shows the tier), level, shards toward the next
-                  level, and the button — the one place on the card that grows the companion. */}
-              {!locked && (
-                <View style={styles.growth}>
-                  <Image source={shardImageForLevel(level)} style={styles.growthIcon} />
-                  <View style={styles.growthCopy}>
-                    <Text style={styles.growthLevel}>{trueMax ? t(`Lv.${level} 최고`, `Lv.${level} Max`) : `Lv.${level}`}</Text>
-                    <ProgressBar
-                      progress={maxed ? 100 : Math.min(100, (shards / shardCost) * 100)}
-                      fill={trueMax ? "blue" : pendingLabUnlock ? "gold" : canUpgrade ? "green" : "gold"}
-                      height={16}
-                      label={trueMax ? t("최고 레벨", "Max") : pendingLabUnlock ? t("연구소 필요", "Lab Needed") : `${shards} / ${shardCost}`}
-                    />
-                  </View>
-                  {!maxed && (
-                    <Text style={styles.nextUpgradeHint} numberOfLines={3}>
-                      {t(OUTFIT_GROWTH_HINT[item.outfit][0], OUTFIT_GROWTH_HINT[item.outfit][1], OUTFIT_GROWTH_HINT[item.outfit][2], OUTFIT_GROWTH_HINT[item.outfit][3])}
-                    </Text>
-                  )}
-                  {pendingLabUnlock && (
-                    <Text style={styles.nextUpgradeHint} numberOfLines={3}>
-                      {t("연구소에서 승급 한계를 풀어야 더 키울 수 있어요.", "Research in the Lab to raise the upgrade cap further.")}
-                    </Text>
-                  )}
-                  {!maxed && (
-                    <GameButton
-                      variant={canUpgrade ? "green" : "gray"}
-                      disabled={!canUpgrade}
-                      onPress={() => onUpgrade(item.outfit)}
-                      style={styles.upgradeButton}
-                      textStyle={styles.equipButtonText}
-                      accessibilityLabel={t(
-                        `${companionDisplay(item).name} 승급`,
-                        `Upgrade ${t(companionDisplay(item).name)}`,
-                        `${t(companionDisplay(item).name)}を昇格`,
-                        `升级${t(companionDisplay(item).name)}`,
-                      )}
-                    >
-                      {t("승급", "Upgrade")}
-                    </GameButton>
+                )}
+                {/* The name under every companion ("???" while it's still locked). */}
+                <View style={styles.gridName}>
+                  {equipped ? (
+                    <StrokedText style={styles.gridNameText} strokeColor="#5a2f0e" strokeWidth={1.5}>
+                      {t(companionDisplay(item).name)}
+                    </StrokedText>
+                  ) : (
+                    locked ? (
+                      // Over the black silhouette, so the ??? stands apart from it.
+                      <StrokedText style={[styles.gridNameText, styles.gridNameInk]} strokeColor="#fff4d6" strokeWidth={1.5}>
+                        ???
+                      </StrokedText>
+                    ) : (
+                      // A light outline on every name, so it reads where it crosses the companion.
+                      <StrokedText style={[styles.gridNameText, styles.gridNameInk]} strokeColor="#fff4d6" strokeWidth={1.5}>
+                        {t(companionDisplay(item).name)}
+                      </StrokedText>
+                    )
                   )}
                 </View>
-              )}
-              {/* What the companion does, as little cards rather than lines of text — kept
-                  hidden until it joins. */}
-              {!locked && <View style={styles.tiles}>
-                <InfoTile label={t("적용 효과", "Effects")}>
-                  {companionEffects(item.outfit, level).map((effect) => (
-                    <IconFact key={effect.text} icon={effect.icon} caption={effect.text} />
-                  ))}
-                </InfoTile>
-                <InfoTile label={t(`조각 획득 +${SHARDS_PER_BOSS}`, `Shards +${SHARDS_PER_BOSS}`)}>
-                  <IconFact
-                    caption={t(
-                      `${BOSS_NAME[getEnemyKind(COMPANION_SHARD_STAGE[item.outfit])]}\n${getStageCode(COMPANION_SHARD_STAGE[item.outfit])}스테이지 보스`,
-                      `${t(BOSS_NAME[getEnemyKind(COMPANION_SHARD_STAGE[item.outfit])])}\nStage ${getStageCode(COMPANION_SHARD_STAGE[item.outfit])} Boss`,
-                      `${t(BOSS_NAME[getEnemyKind(COMPANION_SHARD_STAGE[item.outfit])])}\nステージ${getStageCode(COMPANION_SHARD_STAGE[item.outfit])}ボス`,
-                      `${t(BOSS_NAME[getEnemyKind(COMPANION_SHARD_STAGE[item.outfit])])}\n第${getStageCode(COMPANION_SHARD_STAGE[item.outfit])}关首领`,
-                    )}
-                  >
-                    <View style={styles.factSprite}>
-                      <EnemySprite boss kind={getEnemyKind(COMPANION_SHARD_STAGE[item.outfit])} animation="idle" size={44} restartKey={`shard-${item.outfit}`} />
-                    </View>
-                  </IconFact>
-                </InfoTile>
-                <InfoTile label={t("액티브 스킬", "Active Skill")}>
-                  <IconFact icon={companionSkillImages[item.outfit]} caption={`${t(COMPANION_SKILL_NAMES[item.outfit])} · ${t(COMPANION_SKILL_SUMMARIES[item.outfit])}`} />
-                </InfoTile>
-              </View>}
-            </Panel>
+                {locked && gemPrice === undefined && <LockBadge />}
+              </Panel>
+              {freshlyUnlocked.includes(item.outfit) && <BreakingLock />}
+            </Pressable>
           );
         })}
       </View>
@@ -685,56 +747,118 @@ export function CompanionsScreen({
   );
 }
 
+// The equipped companion standing on the rug in the room illustration. Shared with the intro
+// cinematic (CompanionIntroModal), which has to line up with the page pixel for pixel.
+export const SCENE_SPRITE = 120;
+// The illustration is drawn this far up (the companion stays put), which lifts the rug away from the name below it.
+const ROOM_SHIFT = 6;
+// How much of the picture's foot dissolves (to transparent) into the wallpaper behind it — none now: a wooden plank divides them instead.
+const ROOM_FADE = 0;
+// The picture is drawn only slightly larger than width-fit (no stretching to fill the scene).
+const ROOM_ZOOM = 1.03;
+// The whole room (and so the list below it) sits this much higher, trimming the ceiling off the top.
+const ROOM_UP = 24;
+const GRID_GAP = 8;
+// Inside a companion tile, everything keeps this far in from the frame's edge (about the frame's own border width).
+const GRID_PAD = 20;
+const GRID_FRAME_SCALE = 0.4;
+export function companionRoomLayout(sceneWidth: number, topInset: number) {
+  // The room is portrait (1122x1402): full width. The rug's edge is ~85% down; the shard bar sits on the floor just below it, the name plaque sits on the title row, centred beside "동료".
+  const height = topInset + (sceneWidth * 1402) / 1122 - ROOM_UP;
+  const imageTop = -ROOM_SHIFT - ROOM_UP;
+  const imageHeight = ((sceneWidth * 1402) / 1122) * ROOM_ZOOM;
+  // The rug's centre is ~76% down the picture; the companion stands on it.
+  const rugCenter = imageTop + imageHeight * 0.76;
+  const imageBottom = imageTop + imageHeight;
+  return {
+    height,
+    spriteLeft: (sceneWidth - SCENE_SPRITE) / 2,
+    // Its feet (about a fifth of the frame above the bottom) land on the rug's centre.
+    spriteTop: rugCenter - SCENE_SPRITE * 0.8,
+    imageTop,
+    imageHeight,
+    fade: ROOM_FADE,
+    fadeTop: imageBottom - ROOM_FADE,
+    imageBottom,
+    // The pattern starts where the picture ends, under the divider plank.
+    wallpaperTop: imageBottom,
+    plateTop: topInset + 16,
+    // Where the speech bubble's tail tip lands: a bit above the head.
+    headTop: rugCenter - SCENE_SPRITE * 0.8 + SCENE_SPRITE * 0.22 - 24,
+    barTop: imageTop + imageHeight * 0.85 + 6,
+  };
+}
+
 const styles = StyleSheet.create({
-  page: { backgroundColor: colors.page, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25 },
-  previewFrame: { padding: 11, marginBottom: 12 },
-  preview: { height: 170, flexDirection: "row", alignItems: "center", overflow: "hidden", borderRadius: 4 },
-  // Pinned to the bottom so the forest floor sits under the companion's feet.
-  previewBackdrop: { position: "absolute", left: 0, bottom: -10 },
-  previewScrim: { position: "absolute", top: 0, left: 0, bottom: 0, right: 0 },
-  // Copy takes the left part; the companion gets the rest and is centred inside it.
-  previewCopy: { width: "58%", paddingLeft: 16, paddingRight: 4 },
-  previewTitle: { marginTop: 4, fontSize: 22, fontWeight: "800", fontFamily: fonts.bold, color: colors.cream },
-  previewBlurb: { fontFamily: fonts.light, letterSpacing: -0.36, marginTop: 4, color: "#efe7d4", fontSize: 12, fontStyle: "italic", lineHeight: 16 },
-  previewSub: { marginTop: 5, color: "#f3d993", fontSize: 12, fontWeight: "800", fontFamily: fonts.bold },
-  previewSprite: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
-  list: { gap: 8 },
-  growth: { flexDirection: "row", alignItems: "center", gap: 8 },
-  growthIcon: { width: 36, height: 35, resizeMode: "contain" },
-  growthCopy: { flex: 1, gap: 3 },
-  growthLevel: { fontSize: 14, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
-  upgradeButton: { minWidth: 60, minHeight: 40 },
-  nextUpgradeHint: { width: 72, marginRight: 4, fontSize: 10, lineHeight: 12, fontFamily: fonts.light, letterSpacing: -0.3, color: colors.muted, textAlign: "right" },
-  swap: { alignItems: "center", justifyContent: "center" },
-  puff: { position: "absolute", width: 36, height: 36, borderRadius: 18, backgroundColor: "#f3eee2" },
+  scene: { position: "absolute", top: 0, left: 0, overflow: "hidden", paddingHorizontal: 16 },
+  sceneTopWash: { position: "absolute", top: 0, left: 0, right: 0, height: 150 },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  titleCopy: {},
+  // The details panel laid over the room: the cream panel art at partial opacity, tiles on top.
+  infoSlot: { position: "absolute", top: 0, left: 16, right: 16, bottom: 0, justifyContent: "center" },
+  infoPanel: { overflow: "hidden", paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10 },
+  infoPage: { paddingHorizontal: 2, justifyContent: "center" },
+  dots: { marginTop: 6, flexDirection: "row", justifyContent: "center", gap: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#c9a86e", opacity: 0.5 },
+  dotActive: { opacity: 1, backgroundColor: "#b0632a" },
+  infoPanelBg: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: 0.88 },
+  subLabel: { marginTop: 8, marginBottom: 4, fontSize: 12, fontWeight: "800", fontFamily: fonts.bold, color: "#8a6a4a" },
+  dropSprite: { width: 80, height: 76, alignItems: "center", justifyContent: "flex-end", overflow: "hidden" },
+  stageChip: { marginTop: 6, alignSelf: "center", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: "#f6e6c2", borderWidth: 1.5, borderColor: "#c9a86e" },
+  stageChipLocked: { opacity: 0.5 },
+  stageChipPressed: { transform: [{ scale: 0.95 }] },
+  stageChipText: { fontSize: 12, fontWeight: "800", fontFamily: fonts.bold, color: colors.brown, textAlign: "center" },
+  stageChipTextLocked: { color: colors.muted },
+  // Effects and signature skill side by side on the first info page.
+  topRow: { flexDirection: "row", gap: 8 },
+  sideCol: { flex: 1, paddingHorizontal: 4 },
+  vRule: { width: 1.5, borderRadius: 1, backgroundColor: "#c9a86e", opacity: 0.55 },
+  // Under its title, a column's content sits in the middle of whatever height is left.
+  // flexGrow (not flex: 1) so a column sized by its content never collapses.
+  colBody: { flexGrow: 1, justifyContent: "center" },
+  shardSection: { flexDirection: "row", gap: 10 },
+  shardMain: { flex: 1 },
+  shardTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  shardTitleIcon: { width: 28, height: 27, resizeMode: "contain" },
+  shardTitle: { fontSize: 15, fontWeight: "900", fontFamily: fonts.bold, color: "#b0632a" },
+  levelLine: { marginTop: 6, fontSize: 12, lineHeight: 16, fontFamily: fonts.light, letterSpacing: -0.36, color: colors.brown },
+  // "Next level", the effect now, a down arrow, then the effect after the upgrade in bold — centred.
+  levelStack: { marginTop: 0, alignItems: "center" },
+  levelNextTitle: { fontSize: 12, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
+  levelNext: { fontSize: 13, lineHeight: 17, fontWeight: "900", fontFamily: fonts.bold, textAlign: "center", color: colors.ink },
+  levelGain: { color: colors.red },
+  shardFit: { alignSelf: "center" },
+  barRow: { marginTop: 14, flexDirection: "row", alignItems: "center", gap: 5 },
+  shardBar: { flex: 1, minWidth: 130 },
+  barLevel: { fontSize: 13, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
+  // Outline only (a rounded square, no fill) around where the shards come from.
+  shardSource: { width: 116, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, paddingTop: 2, paddingBottom: 8, borderWidth: 1.5, borderColor: "#c9a86e", borderRadius: 14 },
+  skillHeadRow: { marginTop: 5, flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  skillNameLeft: { flexShrink: 1, fontSize: 15, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
+  skillDescLeft: { marginTop: 2, fontFamily: fonts.light, letterSpacing: -0.36, fontSize: 12, lineHeight: 16, color: colors.brown },
+  skillIcon: { width: 52, height: 52, resizeMode: "contain" },
+  skillCopy: { flex: 1 },
+  kicker: { color: "#ffcf7a", fontWeight: "800", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5 },
+  title: { fontSize: 20, fontWeight: "800", fontFamily: fonts.bold, color: colors.cream, letterSpacing: -0.5 },
+  // marginBottom -12 pulls the page over GameScreen's contentContainer paddingBottom (12), so the wallpaper runs to the very end of the scroll with no gap under it.
+  page: { backgroundColor: COMPANION_WALLPAPER_COLOR, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 25, marginBottom: -12 },
+  gridTitle: { fontSize: 22, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink, textAlign: "center" },
+  list: { flexDirection: "row", flexWrap: "wrap", gap: GRID_GAP },
+  gridFrame: { flex: 1, alignItems: "center", justifyContent: "center", padding: GRID_PAD },
+  gridTop: { position: "absolute", left: 0, right: 0, top: GRID_PAD - 2, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
+  gridName: { position: "absolute", left: GRID_PAD - 6, right: GRID_PAD - 6, bottom: GRID_PAD - 4, alignItems: "center" },
+  gridNameText: { fontSize: 12, fontWeight: "900", fontFamily: fonts.bold, color: "#fff4d6", textAlign: "center" },
+  gridNameInk: { color: colors.ink },
+  gridTag: { fontSize: 12, fontWeight: "900", fontFamily: fonts.bold, color: "#fff4d6" },
+  gridTilePressed: { transform: [{ scale: 0.96 }] },
   breaking: { position: "absolute", right: 0, bottom: 0, width: 24, height: 24 },
-  card: { paddingHorizontal: 16, paddingTop: 15, paddingBottom: 15, gap: 10 },
-  cardHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  // Two per row; an odd one out stretches across.
-  tile: { flexBasis: "45%", flexGrow: 1, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 9 },
   tileLabel: { fontSize: 12, fontWeight: "800", fontFamily: fonts.bold, color: "#b0632a" },
   tileFacts: { marginTop: 5, gap: 6 },
   // Icon first, its caption to the right.
   fact: { flexDirection: "row", alignItems: "center", gap: 6 },
   factIcon: { width: 34, height: 34, resizeMode: "contain" },
-  factSprite: { width: 40, height: 40, alignItems: "center", justifyContent: "flex-end", overflow: "hidden" },
   factCaption: { flexShrink: 1, fontFamily: fonts.light, letterSpacing: -0.36, fontSize: 12, lineHeight: 15, color: colors.brown },
-  // ring-wood.png's opening is ~55% of its width; the face is clipped to that circle.
-  avatar: { width: 66, height: 66, alignItems: "center", justifyContent: "center" },
-  avatarRing: { position: "absolute", left: 0, top: 0, width: 66, height: 66 },
-  avatarInner: { width: 37, height: 37, borderRadius: 18.5, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  avatarGem: { width: 24, height: 24, resizeMode: "contain" },
-  avatarStage: { fontSize: 16, lineHeight: 18, fontWeight: "900", fontFamily: fonts.bold, color: colors.brown },
-  // Squeezed inside the ring's opening — one of the few labels kept under 12pt.
-  avatarStageLabel: { fontSize: 8, lineHeight: 9, fontWeight: "800", fontFamily: fonts.bold, color: colors.muted },
-  cardCopy: { flex: 1 },
-  cardStrong: { marginVertical: 2, fontSize: 14, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink },
-  cardBlurb: { fontFamily: fonts.light, letterSpacing: -0.36, color: colors.muted, fontSize: 12, lineHeight: 16, fontStyle: "italic", marginBottom: 2 },
-  equipButton: { minWidth: 70 },
-  equipButtonText: { fontSize: 12 },
   gemButtonText: { fontSize: 12, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
   gemButtonTextOff: { color: "#4f463c" },
-  gemCost: { flexDirection: "row", alignItems: "center", gap: 3 },
   gemIcon: { width: 12, height: 12, resizeMode: "contain" },
 });

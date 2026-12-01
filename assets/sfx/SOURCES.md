@@ -10,3 +10,4 @@ Files here are from Kenney.nl unless marked synthesized below (CC0 — public do
 | ui_toggle.wav | [UI Audio](https://kenney.nl/assets/ui-audio) (CC0) | switch1.ogg |
 | cook_start.wav | Synthesized for this project (filtered noise + crackles) | — |
 | cook_done.wav | Synthesized for this project (small bell, sine partials) | — |
+| companion-intro.m4a | user-made (AI video soundtrack, 5.05s) | audio track of the 동료 intro video |

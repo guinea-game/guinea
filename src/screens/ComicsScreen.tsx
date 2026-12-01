@@ -172,7 +172,7 @@ export function ComicsScreen({
                   <Image source={cover.image} style={[styles.coverImage, !open && styles.coverLocked]} />
                   {!open && (
                     <View style={styles.lockVeil}>
-                      <Text style={styles.lockText}>🔒</Text>
+                      <Image source={icons.lock} style={styles.lockIcon} />
                     </View>
                   )}
                   {open && !seen.has(id) && (
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   coverImage: { width: "100%", height: "100%" },
   coverLocked: { opacity: 0.25, filter: "grayscale(1) blur(2px)" },
   lockVeil: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: "#2b1f1799" },
-  lockText: { fontSize: 26 },
+  lockIcon: { width: 34, height: 39, resizeMode: "contain" },
   newTag: { position: "absolute", top: 4, left: 4, paddingHorizontal: 5, borderRadius: 5, backgroundColor: colors.red },
   newText: { fontSize: 8, fontWeight: "900", fontFamily: fonts.bold, color: colors.cream },
   copy: { flex: 1 },
