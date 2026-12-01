@@ -7,7 +7,7 @@ import { getIdleScale } from "./CharacterSprite";
 // each one into the same share of its box instead of showing the raw frames.
 const FRAME = 160;
 const BOUNDS: Record<Outfit, { x0: number; x1: number; y0: number; y1: number }> = {
-  default: { x0: 11, x1: 145, y0: 32, y1: 142 },
+  default: { x0: 15, x1: 142, y0: 32, y1: 143 },
   explorerHamster: { x0: 18, x1: 142, y0: 17, y1: 143 },
   tetoGini: { x0: 14, x1: 146, y0: 17, y1: 143 },
   assassinGini: { x0: 12, x1: 149, y0: 26, y1: 135 },
@@ -17,7 +17,7 @@ const BOUNDS: Record<Outfit, { x0: number; x1: number; y0: number; y1: number }>
   boxerGini: { x0: 23, x1: 148, y0: 35, y1: 147 },
   witchGini: { x0: 13, x1: 144, y0: 13, y1: 143 },
   cowboyGini: { x0: 13, x1: 146, y0: 24, y1: 151 },
-  transparentGini: { x0: 11, x1: 145, y0: 32, y1: 142 },
+  transparentGini: { x0: 15, x1: 142, y0: 32, y1: 143 },
   nurseGini: { x0: 29, x1: 136, y0: 26, y1: 136 },
   archerGini: { x0: 13, x1: 150, y0: 13, y1: 149 },
   detectiveGini: { x0: 25, x1: 144, y0: 12, y1: 148 },
