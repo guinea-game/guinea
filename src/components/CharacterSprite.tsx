@@ -35,11 +35,13 @@ const SAGE_FIT = 1.3;
 const SAGE_SCALE = { idle: SAGE_FIT, attack: SAGE_FIT, critical: SAGE_FIT, win: SAGE_FIT };
 
 const CONFIG: Record<Outfit, Record<PlayerAnimation, { frameCount: number; frameSize: number; scale: number; offsetY?: number }>> = {
+  // Redrawn as a 4x4 grid (one row per animation) holding a sword, matching every later
+  // companion's 4-frame convention instead of the original 5-frame loaf-idle sheet.
   default: {
-    idle: { frameCount: 5, frameSize: FRAME_SIZE, scale: 1 },
-    attack: { frameCount: 5, frameSize: FRAME_SIZE, scale: 1 },
-    critical: { frameCount: 5, frameSize: 320, scale: 2.52 },
-    win: { frameCount: 5, frameSize: FRAME_SIZE, scale: 1 },
+    idle: { frameCount: 4, frameSize: FRAME_SIZE, scale: 1 },
+    attack: { frameCount: 4, frameSize: FRAME_SIZE, scale: 1 },
+    critical: { frameCount: 4, frameSize: FRAME_SIZE, scale: 1 },
+    win: { frameCount: 4, frameSize: FRAME_SIZE, scale: 1 },
   },
   // This reference sheet draws attack/critical/win with an arm or prop flung out to the
   // side (plus a swirl/burst trailing it), so those frames needed extra side margin to
@@ -123,10 +125,10 @@ const CONFIG: Record<Outfit, Record<PlayerAnimation, { frameCount: number; frame
   // Reuses "default"'s own strips/layout verbatim (see assets.ts) — OPACITY below is what
   // actually makes it its own outfit.
   transparentGini: {
-    idle: { frameCount: 5, frameSize: FRAME_SIZE, scale: 1 },
-    attack: { frameCount: 5, frameSize: FRAME_SIZE, scale: 1 },
-    critical: { frameCount: 5, frameSize: 320, scale: 2.52 },
-    win: { frameCount: 5, frameSize: FRAME_SIZE, scale: 1 },
+    idle: { frameCount: 4, frameSize: FRAME_SIZE, scale: 1 },
+    attack: { frameCount: 4, frameSize: FRAME_SIZE, scale: 1 },
+    critical: { frameCount: 4, frameSize: FRAME_SIZE, scale: 1 },
+    win: { frameCount: 4, frameSize: FRAME_SIZE, scale: 1 },
   },
   // 기니상자 전용 코스메틱 동료 3종 — 4프레임짜리 전용 스트립, 생성 시점부터 160px 기준으로
   // 크롭해서 추가 scale/offsetY 보정 없이 그대로 맞음.
