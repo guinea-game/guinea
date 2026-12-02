@@ -29,8 +29,10 @@ export function formatPotDuration(ms: number) {
 
 // The kitchen page's top panel: a fixed 3-slot queue (POT_QUEUE_SIZE) that turns a known
 // recipe's ingredients x10 into 10 finished dishes on its own, over a tier-based stretch of
-// real time — no minigame, unlike the per-dish cook below it. Slot 0 is whichever job is
-// actually simmering; slots behind it just wait their turn (see state/pot.ts).
+// real time — no minigame, unlike the per-dish cook below it. Every queued slot simmers on
+// its own schedule (state/pot.ts chains each one's timer off the one ahead of it the instant
+// it's queued), so a slot behind the front one can show "완료!" too — only the front slot
+// (index 0) can actually be collected or rushed, though, since dishes land one job at a time.
 export function PotPanel({
   queue,
   now,
@@ -73,27 +75,22 @@ export function PotPanel({
               </Pressable>
             );
           }
-          const active = job.readyAt !== undefined;
-          if (!active) {
-            return (
-              <View key={index} style={styles.slot}>
-                <Image source={recipe.image} style={[styles.dish, styles.dishWaiting]} />
-                <Text style={styles.dishName} numberOfLines={1}>{t(recipe.name)}</Text>
-                <Text style={styles.waitingLabel}>{t("대기 중", "Waiting")}</Text>
-              </View>
-            );
-          }
-          const ready = job.readyAt! <= now;
+          const isFront = index === 0;
+          const ready = job.readyAt <= now;
           const total = getPotDurationMs(recipe.tier);
-          const progress = ready ? 100 : Math.min(100, ((now - job.startedAt!) / total) * 100);
+          const progress = ready ? 100 : Math.min(100, ((now - job.startedAt) / total) * 100);
           const rushCost = ready ? 0 : getPotRushCost(job, now);
           const canRush = gems >= rushCost;
           return (
             <View key={index} style={styles.slot}>
               <Image source={recipe.image} style={styles.dish} />
               <Text style={styles.dishName} numberOfLines={1}>{t(recipe.name)}</Text>
-              <ProgressBar progress={progress} fill={ready ? "green" : "gold"} height={10} style={styles.bar} label={ready ? t("완료!", "Done!") : formatPotCountdown(job.readyAt! - now)} />
-              {ready ? (
+              <ProgressBar progress={progress} fill={ready ? "green" : "gold"} height={10} style={styles.bar} label={ready ? t("완료!", "Done!") : formatPotCountdown(job.readyAt - now)} />
+              {!isFront ? (
+                // Already simmering on its own, but it can't be collected (or rushed, which
+                // would only waste gems) until the one ahead of it is cleared out first.
+                <Text style={styles.waitingLabel}>{t("차례 기다리는 중", "Waiting its turn")}</Text>
+              ) : ready ? (
                 <GameButton variant="green" onPress={onCollect} style={styles.actionButton} textStyle={styles.actionText}>
                   {t("수령", "Collect")}
                 </GameButton>

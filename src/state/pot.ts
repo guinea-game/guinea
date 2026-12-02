@@ -7,11 +7,13 @@ import { pushGrade } from "./buffs";
 // 냄비: an idle batch cooker separate from the instant timing-minigame cook in KitchenScreen —
 // pick a known recipe, pay POT_BATCH_SIZE worth of its ingredients up front, and it turns into
 // POT_BATCH_SIZE finished dishes after simmering for a tier-based stretch of real wall-clock
-// time (no minigame, so the grade is always "good"). Up to POT_QUEUE_SIZE jobs deep: index 0 is
-// the one actually simmering (has startedAt/readyAt); the rest wait behind it with neither, and
-// only start once the one ahead of them is collected (collectPotJob/rushPotJob both shift the
-// queue forward on their way out).
-export type PotJob = { recipeId: string; startedAt?: number; readyAt?: number };
+// time (no minigame, so the grade is always "good"). Up to POT_QUEUE_SIZE jobs deep, and every
+// one of them starts simmering the instant it's queued — chained off the one ahead of it
+// (startedAt = that job's readyAt), not off it actually being collected, so an uncollected
+// index 0 never stalls the rest of the queue. Only index 0 can be collected or rushed, though
+// (one dish lands in the bag at a time) — the ones behind it just keep cooking toward their
+// own readyAt in the meantime.
+export type PotJob = { recipeId: string; startedAt: number; readyAt: number };
 
 export const POT_QUEUE_SIZE = 3;
 export const POT_BATCH_SIZE = 10;
@@ -47,18 +49,29 @@ export function queuePotJob(previous: GameState, recipeId: string, now = Date.no
   const recipe = RECIPES.find((item) => item.id === recipeId)!;
   const queue = previous.potQueue ?? [];
   const inventory = consumeIngredients(previous.inventory, { ...recipe, ingredients: getPotIngredients(recipe) });
-  // The first job to queue starts simmering right away; anything behind it just waits its turn.
-  const job: PotJob = queue.length === 0 ? { recipeId, startedAt: now, readyAt: now + getPotDurationMs(recipe.tier) } : { recipeId };
+  // Starts the instant it's queued — chained off the last job's readyAt (or `now`, if the pot
+  // was empty), not off anything ahead of it actually being collected.
+  const startedAt = queue.length === 0 ? now : queue[queue.length - 1].readyAt;
+  const job: PotJob = { recipeId, startedAt, readyAt: startedAt + getPotDurationMs(recipe.tier) };
   return { ...previous, inventory, potQueue: [...queue, job] };
 }
 
-// Starts the next waiting job (if any) the moment the one ahead of it is cleared out.
-function shiftPotQueue(queue: PotJob[], now: number): PotJob[] {
-  const rest = queue.slice(1);
-  if (rest.length === 0) return [];
-  const recipe = RECIPES.find((item) => item.id === rest[0].recipeId);
-  const readyAt = now + (recipe ? getPotDurationMs(recipe.tier) : 0);
-  return [{ ...rest[0], startedAt: now, readyAt }, ...rest.slice(1)];
+// A save from before every queued job got its own timer up front (or one somehow otherwise
+// missing startedAt/readyAt) gets one stitched on here, chained the same way queuePotJob does.
+export function normalizePotQueue(queue: PotJob[] | undefined, now: number): PotJob[] {
+  if (!queue) return [];
+  let cursor = now;
+  return queue.map((job) => {
+    if (job.startedAt !== undefined && job.readyAt !== undefined) {
+      cursor = job.readyAt;
+      return job;
+    }
+    const recipe = RECIPES.find((item) => item.id === job.recipeId);
+    const startedAt = cursor;
+    const readyAt = startedAt + (recipe ? getPotDurationMs(recipe.tier) : 0);
+    cursor = readyAt;
+    return { ...job, startedAt, readyAt };
+  });
 }
 
 // How many of the active job's batch would actually fit in the bag right now (0 = full).
@@ -69,7 +82,7 @@ export function getPotLandCount(state: Pick<GameState, "inventory" | "bagExpansi
   return kept[0]?.quantity ?? 0;
 }
 
-function landPotJob(previous: GameState, job: PotJob, landed: number, now: number): GameState {
+function landPotJob(previous: GameState, job: PotJob, landed: number): GameState {
   const recipe = RECIPES.find((item) => item.id === job.recipeId)!;
   const dish = previous.inventory.find((item) => item.name === recipe.name);
   const cookedRecipes = previous.cookedRecipes?.includes(recipe.id) ? previous.cookedRecipes : [...(previous.cookedRecipes ?? []), recipe.id];
@@ -81,24 +94,25 @@ function landPotJob(previous: GameState, job: PotJob, landed: number, now: numbe
     dishQuality: pushGrade(previous.dishQuality, recipe.id, "good", landed),
     cookedRecipes,
     dishesCooked: (previous.dishesCooked ?? 0) + landed,
-    potQueue: shiftPotQueue(previous.potQueue ?? [], now),
+    // Whatever's behind it is already simmering on its own schedule (queuePotJob chained it
+    // up front) — clearing the front slot out is all that's left to do.
+    potQueue: (previous.potQueue ?? []).slice(1),
   };
 }
 
 // Takes a finished batch out of the pot into the bag — only once its readyAt has passed.
 export function collectPotJob(previous: GameState, stackSize: number, now = Date.now()): { state: GameState; result: "ok" | "full" | "none" } {
   const job = previous.potQueue?.[0];
-  if (!job || job.readyAt === undefined || job.readyAt > now) return { state: previous, result: "none" };
+  if (!job || job.readyAt > now) return { state: previous, result: "none" };
   const landed = getPotLandCount(previous, job.recipeId, stackSize);
   if (landed === 0) return { state: previous, result: "full" };
-  return { state: landPotJob(previous, job, landed, now), result: "ok" };
+  return { state: landPotJob(previous, job, landed), result: "ok" };
 }
 
 // Gems to finish the active job right now — scales with the time actually left, so rushing
 // right after starting costs close to the full batch and rushing near the end costs almost
 // nothing. 3 minutes left per gem, rounded up, never below 1.
 export function getPotRushCost(job: PotJob, now: number) {
-  if (job.readyAt === undefined) return 0;
   const remainingMinutes = Math.max(1, Math.ceil((job.readyAt - now) / 60000));
   return Math.max(1, Math.ceil(remainingMinutes / 3));
 }
@@ -107,11 +121,11 @@ export function getPotRushCost(job: PotJob, now: number) {
 // nothing if the bag has no room for it, or if it was already done (collects it for free instead).
 export function rushPotJob(previous: GameState, stackSize: number, now = Date.now()): { state: GameState; result: "ok" | "gems" | "full" | "none" } {
   const job = previous.potQueue?.[0];
-  if (!job || job.readyAt === undefined) return { state: previous, result: "none" };
+  if (!job) return { state: previous, result: "none" };
   if (job.readyAt <= now) return collectPotJob(previous, stackSize, now);
   const landed = getPotLandCount(previous, job.recipeId, stackSize);
   if (landed === 0) return { state: previous, result: "full" };
   const cost = getPotRushCost(job, now);
   if (previous.gems < cost) return { state: previous, result: "gems" };
-  return { state: landPotJob({ ...previous, gems: previous.gems - cost }, job, landed, now), result: "ok" };
+  return { state: landPotJob({ ...previous, gems: previous.gems - cost }, job, landed), result: "ok" };
 }

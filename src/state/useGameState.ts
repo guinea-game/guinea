@@ -41,7 +41,7 @@ import {
 import { BUFF_SLOT_PRICES, BUFFS, DISH_BUFF_DURATION_MS, getOutfitName, GRADE_GOLD_MULTIPLIER, INSTANT_DISHES, OUTFIT_FORCED_MANUAL, OUTFIT_NAMES, OUTFIT_NO_ATTACK, OUTFIT_SKILL_POWER, OUTFIT_SURE_DROPS, emptyBuffSlots, getOutfitStats, getBuffTotals, peekGrade, pushGrade, shiftGrade, type CookGrade } from "./buffs";
 import { GROCERY, applyDiscount, getSellPrice, getShortfall } from "./grocery";
 import { canCook, consumeIngredients, getKnownRecipes, isRecipeForSale, RECIPES } from "./recipes";
-import { canQueuePotJob, collectPotJob, queuePotJob, rushPotJob } from "./pot";
+import { canQueuePotJob, collectPotJob, normalizePotQueue, queuePotJob, rushPotJob } from "./pot";
 import { playSfx } from "../sound";
 import { playHaptic } from "../haptics";
 import { simulateOfflineProgress, type OfflineSummary } from "./offline";
@@ -393,6 +393,9 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
           discoveredItems,
           droppedItems: save.state.droppedItems ?? discoveredItems,
           cookedRecipes,
+          // A save from before every queued pot job got its own timer up front — give any
+          // job still missing one a real readyAt, chained off whatever's ahead of it.
+          potQueue: normalizePotQueue(save.state.potQueue, Date.now()),
         };
         // The game is running again from now on — so a reload (which never fires the
         // background event below) can't hand the same offline stretch out a second time.
