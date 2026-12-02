@@ -4,7 +4,7 @@ import Svg, { Polyline } from "react-native-svg";
 import { Text } from "../components/GameText";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { colors, fonts } from "../theme";
-import { frameImages, icons, kit, kitImages, uiImages } from "../assets";
+import { frameImages, icons, kit, kitImages, shopImages, uiImages } from "../assets";
 import { PageHeading } from "../components/PageHeading";
 import { GameButton } from "../components/GameButton";
 import { Panel } from "../components/NineSlice";
@@ -12,7 +12,7 @@ import { ModalFrame } from "../components/ModalFrame";
 import { MonsterCodex } from "../components/MonsterCodex";
 import { EnemySprite } from "../components/EnemySprite";
 import { IconCaption } from "../components/IconCaption";
-import { BOSS_NAME, ENEMY_NAME, getStageCode, STAGES } from "../state/stages";
+import { BOSS_NAME, ENEMY_NAME, getStageCode, getStageRegionIndex, STAGE_REGIONS, STAGES } from "../state/stages";
 import { countStars, getUnclaimedStars, STAR_CLEAR, STAR_FAST, STAR_GEMS, STAR_NO_FOOD } from "../state/progression";
 import { t } from "../i18n";
 
@@ -78,6 +78,10 @@ export function MilestoneScreen({
   loopsCompleted: number | undefined;
 }) {
   const [view, setView] = useState<Page>(initialView ?? "map");
+  // The map's own sub-screen: a region's own card list (lands directly on the one holding
+  // the current stage, same as the old single long list always opened on it), or "list" —
+  // the region picker, reached via the "‹ 지역 목록" link below.
+  const [regionScreen, setRegionScreen] = useState<"list" | number>(() => getStageRegionIndex(stageNumber));
   // The stage whose three challenges are open in the "i" popup.
   const [starInfo, setStarInfo] = useState<number | null>(null);
   const headings = getHeadings((loopsCompleted ?? 0) + 1);
@@ -122,47 +126,63 @@ export function MilestoneScreen({
       }}
     >
       <View
-        style={styles.headingRow}
+        style={styles.stickyArea}
         onLayout={(event) => {
           focus.current.header = event.nativeEvent.layout.height;
           tryFocus();
         }}
       >
-        <View style={styles.heading}>
-          <PageHeading title={heading.title} badge={heading.badge} description={heading.description} />
+        <View style={styles.headingRow}>
+          <View style={styles.heading}>
+            <PageHeading title={heading.title} badge={heading.badge} description={heading.description} />
+          </View>
+          {/* Bare icon: the purple book opens the monster codex, the map brings you back. */}
+          <View style={styles.toggles}>
+            {(["map", "monsters"] as Page[])
+              .filter((item) => item !== view)
+              .map((item) => (
+                <Pressable
+                  key={item}
+                  onPress={() => setView(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={headings[item].open}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
+                >
+                  <Image source={headings[item].icon} style={styles.toggleIcon} />
+                  <IconCaption shift={item === "map" ? 4 : 0}>{headings[item].caption}</IconCaption>
+                </Pressable>
+              ))}
+            <Pressable
+              onPress={onOpenComics}
+              accessibilityRole="button"
+              accessibilityLabel={t("추억 앨범 열기", "Open Memory Album")}
+              hitSlop={6}
+              style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
+            >
+              <Image source={icons.scroll} style={styles.toggleIcon} />
+              <IconCaption>{t("만화보기", "View Comics")}</IconCaption>
+            </Pressable>
+          </View>
         </View>
-        {/* Bare icon: the purple book opens the monster codex, the map brings you back. */}
-        <View style={styles.toggles}>
-          {(["map", "monsters"] as Page[])
-            .filter((item) => item !== view)
-            .map((item) => (
-              <Pressable
-                key={item}
-                onPress={() => setView(item)}
-                accessibilityRole="button"
-                accessibilityLabel={headings[item].open}
-                hitSlop={6}
-                style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
-              >
-                <Image source={headings[item].icon} style={styles.toggleIcon} />
-                <IconCaption shift={item === "map" ? 4 : 0}>{headings[item].caption}</IconCaption>
-              </Pressable>
-            ))}
-          <Pressable
-            onPress={onOpenComics}
-            accessibilityRole="button"
-            accessibilityLabel={t("추억 앨범 열기", "Open Memory Album")}
-            hitSlop={6}
-            style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
-          >
-            <Image source={icons.scroll} style={styles.toggleIcon} />
-            <IconCaption>{t("만화보기", "View Comics")}</IconCaption>
-          </Pressable>
-        </View>
+        {/* Pinned together with the title above, not left inside the scrolling body — the
+            map opens centred on the current stage's card (tryFocus below), which would
+            otherwise scroll this right off the top before a player ever saw it. */}
+        {view === "map" && regionScreen !== "list" && (
+          <RegionNav
+            region={regionScreen}
+            highestStageNumber={highestStageNumber}
+            onBack={() => setRegionScreen("list")}
+            onPrev={regionScreen > 0 ? () => setRegionScreen(regionScreen - 1) : undefined}
+            onNext={regionScreen < STAGE_REGIONS.length - 1 ? () => setRegionScreen(regionScreen + 1) : undefined}
+          />
+        )}
       </View>
       <View style={styles.body}>
       {view === "monsters" ? (
         <MonsterCodex highestStageNumber={codexStageNumber} reachedStage={highestStageNumber} onGoStage={onGoStageFromCodex} />
+      ) : regionScreen === "list" ? (
+        <RegionList stageNumber={stageNumber} highestStageNumber={highestStageNumber} onOpen={setRegionScreen} />
       ) : (
       <View
         style={styles.list}
@@ -171,10 +191,13 @@ export function MilestoneScreen({
           tryFocus();
         }}
       >
-        {STAGES.map((stage, index) => {
+        {STAGES.slice(STAGE_REGIONS[regionScreen].start, STAGE_REGIONS[regionScreen].end + 1).map((stage, offset) => {
+          const index = STAGE_REGIONS[regionScreen].start + offset;
           const current = index === stageNumber;
           const unlocked = index <= highestStageNumber;
-          const isLast = index === STAGES.length - 1;
+          // The region's own last card, not the whole game's — no trail to a next stage
+          // that this screen doesn't render.
+          const isLast = index === STAGE_REGIONS[regionScreen].end;
           return (
             <View
               key={stage.area}
@@ -267,6 +290,84 @@ export function MilestoneScreen({
       )}
       </View>
     </ScrollView>
+  );
+}
+
+// A region's display name: its first and last stage's area, each already translated via
+// the stages dict — not re-wrapped in t() itself, since that would look up the (already
+// localized) combined string as if it were a fresh Korean key.
+function regionLabel(region: number) {
+  const { start, end } = STAGE_REGIONS[region];
+  return `${t(STAGES[start].area)} ~ ${t(STAGES[end].area)}`;
+}
+
+function regionReached(region: number, highestStageNumber: number) {
+  const { start, end } = STAGE_REGIONS[region];
+  return { reached: Math.max(0, Math.min(highestStageNumber, end) - start + 1), total: end - start + 1 };
+}
+
+// The map's region picker — one row per region, opened on first visiting "지역 목록" from
+// the region screen's back link. Every region is always tappable (same as a locked stage
+// card further down shows "???" instead of being unreachable): there's nothing chapter-like
+// to unlock here, this list only exists to avoid rendering all 50 stage cards at once.
+function RegionList({ stageNumber, highestStageNumber, onOpen }: { stageNumber: number; highestStageNumber: number; onOpen: (region: number) => void }) {
+  const currentRegion = getStageRegionIndex(stageNumber);
+  return (
+    <View style={styles.regionList}>
+      {STAGE_REGIONS.map((_, region) => {
+        const { reached, total } = regionReached(region, highestStageNumber);
+        const label = regionLabel(region);
+        return (
+          <Pressable
+            key={region}
+            onPress={() => onOpen(region)}
+            accessibilityRole="button"
+            accessibilityLabel={`${label} ${t("지역 열기", "Open region")}`}
+            style={({ pressed }) => [pressed && styles.cardPressed]}
+          >
+            <Panel slice={kit.panel} style={styles.regionRow}>
+              <View style={styles.regionBadge}>
+                <Text style={styles.regionBadgeText}>{region + 1}</Text>
+              </View>
+              <View style={styles.regionCopy}>
+                <Text style={styles.cardStrong}>{label}</Text>
+                <Text style={styles.cardSpan}>{t(`도달 ${reached} / ${total}`, `Reached ${reached} / ${total}`, `到達 ${reached} / ${total}`, `到达 ${reached} / ${total}`)}</Text>
+              </View>
+              {region === currentRegion && <Text style={styles.regionHereTag}>{t("지금 여기", "Here")}</Text>}
+              <Svg width={10} height={14} viewBox="0 0 10 14">
+                <Polyline points="2.5,2 7.5,7 2.5,12" fill="none" stroke={colors.green} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </Panel>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// Sits above a region's own card list: the way back to the region picker, plus arrows to
+// step to the region before/after (always enabled — previewing an unreached region is fine,
+// same as the quest ladder's chapter arrows letting you peek at a locked chapter).
+function RegionNav({ region, highestStageNumber, onBack, onPrev, onNext }: { region: number; highestStageNumber: number; onBack: () => void; onPrev?: () => void; onNext?: () => void }) {
+  const { reached, total } = regionReached(region, highestStageNumber);
+  return (
+    <View style={styles.regionNav}>
+      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t("지역 목록으로", "To Region List")} hitSlop={6} style={({ pressed }) => [styles.regionBackRow, pressed && styles.togglePressed]}>
+        <Text style={styles.regionBackText}>{t("‹ 지역 목록", "‹ Regions")}</Text>
+      </Pressable>
+      <View style={styles.regionNavRow}>
+        <Pressable onPress={onPrev} disabled={!onPrev} accessibilityRole="button" accessibilityLabel={t("이전 지역", "Previous region")} hitSlop={6} style={({ pressed }) => [pressed && styles.arrowPressed]}>
+          <Image source={onPrev ? shopImages.arrowBack : shopImages.arrowBackGray} style={styles.regionArrow} />
+        </Pressable>
+        <View style={styles.regionNavCopy}>
+          <Text style={styles.cardStrong}>{regionLabel(region)}</Text>
+          <Text style={styles.cardSpan}>{t(`도달 ${reached} / ${total}`, `Reached ${reached} / ${total}`, `到達 ${reached} / ${total}`, `到达 ${reached} / ${total}`)}</Text>
+        </View>
+        <Pressable onPress={onNext} disabled={!onNext} accessibilityRole="button" accessibilityLabel={t("다음 지역", "Next region")} hitSlop={6} style={({ pressed }) => [pressed && styles.arrowPressed]}>
+          <Image source={onNext ? shopImages.arrowBack : shopImages.arrowBackGray} style={[styles.regionArrow, styles.regionArrowFlip]} />
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -423,7 +524,12 @@ const CARD_PAD_BOTTOM = 16;
 
 const styles = StyleSheet.create({
   pathSlot: { height: PATH_GAP, zIndex: 0 },
-  headingRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingHorizontal: 16, paddingTop: 20, backgroundColor: colors.page },
+  // zIndex so this sticky header stays above the scrolled stage cards on native — on web
+  // stickyHeaderIndices is real CSS `position: sticky` and always wins, but on iOS/Android
+  // it's just a repositioned sibling, so the later-drawn card list painted (and ate taps)
+  // over the 만화보기/몬스터 도감 buttons whenever a card scrolled up underneath them.
+  stickyArea: { backgroundColor: colors.page, zIndex: 10, paddingTop: 20 },
+  headingRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingHorizontal: 16 },
   // Leaves room on the right for the two corner icons.
   heading: { flex: 1, paddingRight: 128 },
   // Pinned to the heading's top-right corner (absolute, so the title's wrapping or the sticky
@@ -437,6 +543,20 @@ const styles = StyleSheet.create({
   // The pinned heading carries the page colour so the stages scroll under it, not through it.
   body: { paddingHorizontal: 16 },
   list: {},
+  regionList: { gap: 10 },
+  regionRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: CARD_PAD_X, paddingVertical: 14 },
+  regionBadge: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colors.gold, borderWidth: 2, borderColor: colors.line },
+  regionBadgeText: { fontSize: 16, fontWeight: "900", fontFamily: fonts.bold, color: colors.cream },
+  regionCopy: { flex: 1 },
+  regionHereTag: { fontSize: 11, fontWeight: "900", fontFamily: fonts.bold, color: colors.green, borderWidth: 1.5, borderColor: colors.green, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
+  regionNav: { marginTop: 14, paddingHorizontal: 16, paddingBottom: 14 },
+  regionBackRow: { alignSelf: "flex-start", marginBottom: 8 },
+  regionBackText: { fontSize: 13, fontWeight: "900", fontFamily: fonts.bold, color: colors.brown },
+  regionNavRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  regionNavCopy: { flex: 1, alignItems: "center" },
+  regionArrow: { width: 40, height: 26 },
+  regionArrowFlip: { transform: [{ scaleX: -1 }] },
+  arrowPressed: { transform: [{ scale: 0.92 }] },
   stars: { flexDirection: "row", alignItems: "center", gap: 1 },
   starRow: { marginTop: 3, marginBottom: 2, flexDirection: "row", alignItems: "center", gap: 8 },
   // Corner controls sit on the card's own padding (CARD_PAD_*), lined up with its content.

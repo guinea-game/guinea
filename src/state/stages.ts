@@ -292,6 +292,23 @@ export const STAGES: { area: string; enemyKind: EnemyKind; story: string }[] = [
 
 export const LAST_STAGE_NUMBER = STAGES.length - 1;
 
+// The milestone map splits its 50 cards into a handful of regions instead of one long
+// scroll — lighter to render, and mirrors the quest ladder's chapter list. Boundaries follow
+// the natural theme breaks already used in this file's comments above (countryside/desert,
+// the Asian arc, then Europe through the Americas); nothing about unlocking changes — a
+// region is just a slice of STAGES, every stage inside still gates on highestStageNumber same
+// as before.
+export const STAGE_REGIONS: { start: number; end: number }[] = [
+  { start: 0, end: 14 },
+  { start: 15, end: 29 },
+  { start: 30, end: 49 },
+];
+
+export function getStageRegionIndex(stageNumber: number) {
+  const index = STAGE_REGIONS.findIndex((region) => stageNumber <= region.end);
+  return index === -1 ? STAGE_REGIONS.length - 1 : index;
+}
+
 // Stages whose boss has been beaten at least once. Saves from before this was tracked count
 // every stage below the furthest one reached — those bosses had to fall to get there. Past
 // the first loop, that "furthest one reached" has to be every stage there is (same reasoning
