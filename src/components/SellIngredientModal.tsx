@@ -15,12 +15,15 @@ import { t } from "../i18n";
 export function SellIngredientModal({
   name,
   owned,
+  stackSize,
   priceStage,
   onSell,
   onClose,
 }: {
   name: string;
   owned: number;
+  // How many fit in one bag slot: the quick button sells one slot's worth, not everything.
+  stackSize: number;
   priceStage: number;
   onSell: (quantity: number) => void;
   onClose: () => void;
@@ -29,6 +32,7 @@ export function SellIngredientModal({
   const unit = getSellPrice(name, priceStage);
   const image = ITEM_IMAGES[name];
   const change = (next: number) => setCount(Math.max(1, Math.min(owned, next)));
+  const slotAmount = Math.min(owned, stackSize);
 
   return (
     <Modal visible animationType="fade" transparent onRequestClose={onClose}>
@@ -54,7 +58,7 @@ export function SellIngredientModal({
             <GameButton variant="cream" onPress={() => change(count + 10)} disabled={count >= owned} style={styles.quick} textStyle={styles.quickText}>
               +10
             </GameButton>
-            <GameButton variant="cream" onPress={() => change(owned)} disabled={count >= owned} style={styles.quick} textStyle={styles.quickText}>
+            <GameButton variant="cream" onPress={() => change(slotAmount)} disabled={count >= slotAmount} style={styles.quick} textStyle={styles.quickText}>
               {t("전부", "All")}
             </GameButton>
           </View>

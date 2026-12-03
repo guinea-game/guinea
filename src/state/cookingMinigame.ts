@@ -42,6 +42,8 @@ export function pickMinigameKind(): MinigameKind {
 // plain integer tap-count distance (classifyTaps) rather than classifyStop's continuous 0–1
 // math, which doesn't fit a scale with only MASH_MAX_TAPS+1 reachable positions anyway.
 export const MASH_ROUND_MS = 1500;
+// The "시작!" beat shown when the game begins (its first round) before that 1.5s window opens.
+export const MASH_START_MS = 800;
 export const MASH_MAX_TAPS = 7;
 
 // Never the extremes (0 or MASH_MAX_TAPS) so there's always room to over- or under-shoot.

@@ -23,6 +23,7 @@ import {
   HOLD_ROUND_MS,
   isDriftingRound,
   MASH_ROUND_MS,
+  MASH_START_MS,
   MINIGAME_DIFFICULTY,
   MINIGAME_ROUNDS,
   PERFECT_SHARE,
@@ -215,6 +216,7 @@ export function CookingMinigame({
               key={`${attempt}-${round}`}
               zoneWidth={zoneWidth}
               guideActive={guideActive && round === 0 && attempt === 0}
+              showStart={round === 0}
               onStop={handleStop}
             />
           ) : (
@@ -449,16 +451,23 @@ function Round({
 function MashRound({
   zoneWidth,
   guideActive,
+  showStart,
   onStop,
 }: {
   zoneWidth: number;
   guideActive: boolean;
+  // The "시작!" beat: only when the game itself begins (its first round), not before every round.
+  showStart: boolean;
   onStop: (result: RoundResult) => void;
 }) {
   const [target] = useState(() => randomMashTarget());
   const [tapCount, setTapCount] = useState(0);
+  // With showStart, a beat of "시작!" before the window opens (the target is already readable),
+  // so the game never starts under the player's finger. Taps before it are ignored.
+  const [started, setStarted] = useState(!showStart);
   const tapCountRef = useRef(0);
   const stoppedRef = useRef(false);
+  const startedRef = useRef(!showStart);
   const pop = useSharedValue(1);
   const timeLeft = useSharedValue(1);
 
@@ -469,7 +478,7 @@ function MashRound({
   };
 
   const tap = () => {
-    if (stoppedRef.current) return;
+    if (stoppedRef.current || !startedRef.current) return;
     tapCountRef.current += 1;
     setTapCount(tapCountRef.current);
     pop.value = 1.3;
@@ -477,9 +486,17 @@ function MashRound({
   };
 
   useEffect(() => {
-    const timeout = setTimeout(finish, MASH_ROUND_MS);
-    timeLeft.value = withTiming(0, { duration: MASH_ROUND_MS, easing: Easing.linear });
-    return () => clearTimeout(timeout);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const begin = setTimeout(() => {
+      startedRef.current = true;
+      setStarted(true);
+      timeout = setTimeout(finish, MASH_ROUND_MS);
+      timeLeft.value = withTiming(0, { duration: MASH_ROUND_MS, easing: Easing.linear });
+    }, showStart ? MASH_START_MS : 0);
+    return () => {
+      clearTimeout(begin);
+      if (timeout) clearTimeout(timeout);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -491,7 +508,7 @@ function MashRound({
       <Text style={styles.mashTarget}>{t(`${target}번 두드려 봐!`, `Tap it ${target} times!`)}</Text>
       <Animated.View style={countStyle}>
         <StrokedText style={styles.mashCount} strokeColor={colors.line} strokeWidth={2.5}>
-          {t(`${tapCount}회!`, `${tapCount}!`)}
+          {started ? t(`${tapCount}회!`, `${tapCount}!`) : t("시작!", "Go!")}
         </StrokedText>
       </Animated.View>
       <View style={styles.mashTimeTrack}>

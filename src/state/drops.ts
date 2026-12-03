@@ -18,27 +18,18 @@ const DROPS: Record<EnemyKind, { mob: DropEntry[]; boss: DropEntry[] }> = {
       { name: "이슬", chance: 1, quantity: 3 },
     ],
   },
-  // 버섯 늪: mushrooms and the swamp's wild herbs.
+  // 버섯 늪: the mob drops mushrooms only; the boss adds the swamp's wild herbs.
   mushroom: {
-    mob: [
-      { name: "버섯", chance: 0.35 },
-      { name: "고수", chance: 0.1 },
-      { name: "딜", chance: 0.1 },
-    ],
+    mob: [{ name: "버섯", chance: 0.35 }],
     boss: [
       { name: "버섯", chance: 1, quantity: 3 },
       { name: "고수", chance: 0.5 },
       { name: "딜", chance: 0.5 },
     ],
   },
-  // 거대 채소 농장: carrots and tomatoes.
+  // 거대 채소 농장: the mob drops carrots only; the boss adds tomatoes and more.
   carrot: {
-    mob: [
-      { name: "당근", chance: 0.4 },
-      { name: "토마토", chance: 0.15 },
-      { name: "보리", chance: 0.1 },
-      { name: "딸기", chance: 0.1 },
-    ],
+    mob: [{ name: "당근", chance: 0.4 }],
     boss: [
       { name: "당근", chance: 1, quantity: 4 },
       { name: "토마토", chance: 0.6 },
@@ -61,13 +52,9 @@ const DROPS: Record<EnemyKind, { mob: DropEntry[]; boss: DropEntry[] }> = {
       { name: "수수", chance: 0.5 },
     ],
   },
-  // 감자 동굴: potatoes, onions and cave mushrooms.
+  // 감자 동굴: the mob drops potatoes only; the boss adds onions and cave mushrooms.
   potato: {
-    mob: [
-      { name: "감자", chance: 0.4 },
-      { name: "양파", chance: 0.15 },
-      { name: "땅콩", chance: 0.15 },
-    ],
+    mob: [{ name: "감자", chance: 0.4 }],
     boss: [
       { name: "감자", chance: 1, quantity: 4 },
       { name: "양파", chance: 0.6 },
@@ -366,12 +353,12 @@ const DROPS: Record<EnemyKind, { mob: DropEntry[]; boss: DropEntry[] }> = {
       { name: "분홍 생선살", chance: 0.4 },
     ],
   },
-  // 눈 내리는 온천 마을: 원숭이들이 탕에 담가 둔 온천 계란과 목욕 후 우유; 카피바라 여관
+  // 눈 내리는 온천 마을: 원숭이들이 겨울 간식으로 챙겨 둔 딸기, 귤, 복숭아; 카피바라 여관
   // 주인은 유자탕에 띄우던 레몬과 여관 부엌의 계란, 치즈를 남긴다.
   onsenMonkey: {
     mob: [
-      { name: "계란", chance: 0.3 },
-      { name: "우유", chance: 0.15 },
+      { name: "딸기", chance: 0.15 },
+      { name: "귤", chance: 0.15 },
       { name: "복숭아", chance: 0.15 },
     ],
     boss: [

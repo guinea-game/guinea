@@ -84,7 +84,8 @@ const STOCK: { name: string; category: GroceryCategory; shopPrice?: number }[] =
   { name: "헤이즐넛", category: "nut" },
   { name: "마카다미아", category: "nut" },
   { name: "피칸", category: "nut" },
-  { name: "땅콩", category: "nut" },
+  // 땅콩 used to drop from the cave's potato mobs (now potatoes only), so it is sold here at a set price.
+  { name: "땅콩", category: "nut", shopPrice: 30 },
   { name: "잣", category: "nut" },
   { name: "밤", category: "nut" },
   { name: "은행", category: "nut" },
@@ -93,7 +94,8 @@ const STOCK: { name: string; category: GroceryCategory; shopPrice?: number }[] =
   { name: "찹쌀", category: "grain" },
   { name: "현미", category: "grain" },
   { name: "흑미", category: "grain" },
-  { name: "보리", category: "grain" },
+  // 보리 used to drop from the field's carrot rabbits (now carrots only), so it is sold here at a set price.
+  { name: "보리", category: "grain", shopPrice: 30 },
   { name: "귀리", category: "grain" },
   { name: "조", category: "grain" },
   { name: "수수", category: "grain" },

@@ -243,6 +243,7 @@ export function InventoryScreen({
         <SellIngredientModal
           name={sellingItem.name}
           owned={sellingItem.quantity}
+          stackSize={stackSize}
           priceStage={priceStage}
           onSell={(quantity) => onSell(sellingItem.name, quantity)}
           onClose={() => setSelling(null)}
