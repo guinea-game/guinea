@@ -9,7 +9,7 @@
     "ios": {
       "bundleIdentifier": "com.guinea.adventure",
       "supportsTablet": true,
-      "buildNumber": "28",
+      "buildNumber": "29",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "SKAdNetworkItems": [
@@ -181,6 +181,7 @@
         }
       ],
       "expo-asset",
+      ["expo-build-properties", { "ios": { "enableSceneSupport": true } }],
       [
         "expo-splash-screen",
         {
