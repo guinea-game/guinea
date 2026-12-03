@@ -340,12 +340,12 @@ const DROPS: Record<EnemyKind, { mob: DropEntry[]; boss: DropEntry[] }> = {
       { name: "살구", chance: 0.4 },
     ],
   },
-  // 벚꽃 성 천수각: 장수풍뎅이 무사가 아껴 둔 젤리와 마당 버섯; 황금 샤치호코는 금빛 비늘
+  // 벚꽃 성 천수각: 장수풍뎅이 무사가 아껴 둔 젤리와 달콤한 포도(곤충이 제일 좋아하는 과즙); 황금 샤치호코는 금빛 비늘
   // 사이에 품고 있던 생선알과 지느러미를 떨어뜨린다.
   armorBeetle: {
     mob: [
       { name: "로열 젤리", chance: 0.15 },
-      { name: "버섯", chance: 0.3 },
+      { name: "샤인머스캣", chance: 0.1 },
     ],
     boss: [
       { name: "반짝 생선알", chance: 1, quantity: 2 },
