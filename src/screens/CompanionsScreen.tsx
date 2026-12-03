@@ -20,10 +20,12 @@ import {
   getOutfitName,
   getOutfitStats,
   isGumihoRevealed,
+  KNIGHT_EXECUTE_STREAK,
   OUTFIT_FORCED_MANUAL,
   OUTFIT_NO_OFFLINE,
   OUTFIT_SURE_DROPS,
   OUTFIT_SKILL_POWER,
+  SAGE_BEAM_PROC_CHANCE,
   describeEffect,
   describeEffectParts,
 } from "../state/buffs";
@@ -156,7 +158,25 @@ function companionEffects(outfit: Outfit, level = 0): { icon: number; text: stri
     parts.push({ icon: skillImages.barrage, text: t("항상 수동 전투", "Always manual combat", "常に手動戦闘", "始终手动战斗") });
   if (OUTFIT_NO_OFFLINE[outfit])
     parts.push({ icon: icons.home, text: t("휴식 중 사냥 안 함", "Doesn't hunt while resting", "休憩中は狩りをしない", "休息期间不狩猎") });
-  if (outfit === "witchGini") parts.push({ icon: icons.potionBlue, text: t("모든 공격이 마법", "Every attack is magic", "すべての攻撃が魔法", "所有攻击皆为魔法") });
+  if (outfit === "witchGini" || outfit === "sageGini")
+    parts.push({ icon: icons.potionBlue, text: t("모든 공격이 마법", "Every attack is magic", "すべての攻撃が魔法", "所有攻击皆为魔法") });
+  if (stats.bossStunResist)
+    parts.push({
+      icon: statIcons.criticalChance,
+      text: t(`보스 기절 스킬 -${stats.bossStunResist}%`, `-${stats.bossStunResist}% boss stun chance`, `ボス気絶スキル -${stats.bossStunResist}%`, `Boss眩晕技能 -${stats.bossStunResist}%`),
+    });
+  if (stats.beamProcChance)
+    parts.push({
+      icon: skillImages.beam,
+      text: t(`${stats.beamProcChance}% 확률로 기니빔 발사`, `${stats.beamProcChance}% chance to fire a Guinea Beam`, `${stats.beamProcChance}%の確率でギニービーム発射`, `${stats.beamProcChance}%概率发射吉妮光束`),
+    });
+  if (outfit === "nurseGini")
+    parts.push({ icon: food.cookPotTrim, text: t("적중마다 음식 버프 +1초", "+1s food buff per hit", "命中ごとに料理バフ +1秒", "每次命中食物buff +1秒") });
+  if (outfit === "knightGini")
+    parts.push({
+      icon: skillImages.execute,
+      text: t(`${KNIGHT_EXECUTE_STREAK}마리마다 다음 1마리 즉사`, `Every ${KNIGHT_EXECUTE_STREAK} kills, the next dies outright`, `${KNIGHT_EXECUTE_STREAK}体ごとに次の1体を即死`, `每${KNIGHT_EXECUTE_STREAK}只，下一只秒杀`),
+    });
   const shotsBeforeReload = stats.shotsBeforeReload;
   if (shotsBeforeReload)
     parts.push({
@@ -256,47 +276,40 @@ export const COMPANIONS: { outfit: Outfit; name: string; blurb: string; detail: 
   {
     outfit: "nurseGini",
     name: "간호사기니",
-    blurb: "주사기를 든 상냥한 간호사 기니. 기니상자에서 무작위로 나타난다.",
-    detail: noEffectDetail(),
+    blurb: "주사기를 든 상냥한 간호사 기니. 공격할 때마다 몰래 음식 버프 시간을 늘려준다. 기니상자에서 무작위로 나타난다.",
+    detail: nurseGiniDetail(),
   },
   {
     outfit: "archerGini",
     name: "궁수기니",
-    blurb: "활과 화살을 다루는 숲의 궁수 기니. 기니상자에서 무작위로 나타난다.",
-    detail: noEffectDetail(),
+    blurb: "활과 화살을 다루는 숲의 궁수 기니. 제자리에 선 채로 화살만 쏘지만 조준은 정확하다. 기니상자에서 무작위로 나타난다.",
+    detail: companionDetail("archerGini"),
   },
   {
     outfit: "detectiveGini",
     name: "탐정기니",
-    blurb: "돋보기를 든 명탐정 기니. 기니상자에서 무작위로 나타난다.",
-    detail: noEffectDetail(),
+    blurb: "돋보기를 든 명탐정 기니. 몹이 뭘 떨어뜨릴지 미리 알아채는 눈썰미가 있다. 기니상자에서 무작위로 나타난다.",
+    detail: companionDetail("detectiveGini"),
   },
   {
     outfit: "plainGini",
     name: "그냥기니",
-    blurb: "아무 꾸밈도 없는 그냥 기니. 기니상자에서 무작위로 나타난다.",
-    detail: noEffectDetail(),
+    blurb: "아무 꾸밈도 없는 그냥 기니. 특별한 건 없지만 그래서 오히려 두루두루 쓸만하다. 기니상자에서 무작위로 나타난다.",
+    detail: companionDetail("plainGini"),
   },
   {
     outfit: "knightGini",
     name: "기사기니",
-    blurb: "검과 방패를 든 용맹한 기사 기니. 기니상자에서 무작위로 나타난다.",
-    detail: noEffectDetail(),
+    blurb: "검과 방패를 든 용맹한 기사 기니. 보스의 기술을 곧잘 막아내고, 가끔 한 놈을 단칼에 끝내버린다. 기니상자에서 무작위로 나타난다.",
+    detail: knightGiniDetail(),
   },
   {
     outfit: "sageGini",
     name: "현자기니",
-    blurb: "지팡이와 마법서를 든 늙은 현자 기니. 기니상자에서 무작위로 나타난다.",
-    detail: noEffectDetail(),
+    blurb: "지팡이와 마법서를 든 늙은 현자 기니. 모든 공격이 마법이고, 가끔 지팡이 끝에서 기니빔이 터진다. 기니상자에서 무작위로 나타난다.",
+    detail: sageGiniDetail(),
   },
 ];
-
-// 기니상자 전용 코스메틱 동료(BOX_RESCUE_OUTFITS) 전부가 쓰는 공용 문구 — companionDetail은
-// 쓸 게 없으면 "동료 없이 다닐 때"(장비 안 한 기본값 문구)로 빠지는데, 진짜로 장비 중인 동료에
-// 쓰면 헷갈려서 이걸로 대체한다.
-function noEffectDetail() {
-  return t("딱히 효과는 없음 (장식용 동료)", "No real effect (cosmetic companion)", "特に効果はない（装飾用の仲間）", "没有实际效果（装饰用同伴）");
-}
 
 // 투명기니만의 진짜 능력 — companionDetail()이 읽는 숫자 스탯(OutfitStats)에 없는 거라 직접 쓴다.
 function transparentGiniDetail() {
@@ -306,6 +319,40 @@ function transparentGiniDetail() {
     "攻撃はしない — 代わりに3秒ごとにモンスターや中ボスをこっそりすり抜ける（撃破扱いだが金貨・素材はなし、ボスには通用しない）",
     "不进行攻击——取而代之，每3秒悄悄放过小怪或中boss（算作击败但没有金币和材料，对真正的boss无效）",
   );
+}
+
+// 간호사기니: companionDetail이 읽는 공격력 버프에, OutfitStats에 없는 적중당 음식 버프 연장을
+// 덧붙인다 (NURSE_FOOD_EXTEND_MS, useGameState.ts).
+function nurseGiniDetail() {
+  return `${companionDetail("nurseGini")} · ${t(
+    "공격 적중마다 음식 버프 남은 시간 +1초",
+    "+1s to food buffs' remaining time per landed hit",
+    "攻撃命中ごとに料理バフの残り時間 +1秒",
+    "每次命中食物buff剩余时间+1秒",
+  )}`;
+}
+
+// 기사기니: 둘 다 companionDetail이 못 읽는 수치라(bossStunResist는 OutfitStats에만 있고,
+// 즉사 스트릭은 useGameState.ts의 별도 메커니즘) 완전히 직접 쓴다.
+function knightGiniDetail() {
+  const resist = getOutfitStats("knightGini").bossStunResist;
+  return t(
+    `보스 기절형 스킬 발동 확률 -${resist}% · 보스 제외 ${KNIGHT_EXECUTE_STREAK}마리 처치마다 다음 한 마리는 체력과 무관하게 즉사(처형 모션)`,
+    `-${resist}% chance of a boss's stun skill landing · every ${KNIGHT_EXECUTE_STREAK} non-boss kills, the next one dies outright, whatever's left of it (Execute motion)`,
+    `ボスの気絶スキル発動率 -${resist}% · ボス以外を${KNIGHT_EXECUTE_STREAK}体倒すごとに次の1体は体力に関係なく即死（処刑モーション）`,
+    `Boss眩晕技能触发率 -${resist}% · 每击败${KNIGHT_EXECUTE_STREAK}只非boss敌人，下一只无视剩余血量直接秒杀（处刑动作）`,
+  );
+}
+
+// 현자기니: companionDetail이 읽는 경험치 버프에, OutfitStats에 없는 기니빔 프록 확률을
+// 덧붙인다 (beamProcChance, useAutoBattle.ts).
+function sageGiniDetail() {
+  return `${companionDetail("sageGini")} · ${t(
+    `${SAGE_BEAM_PROC_CHANCE}% 확률로 일반공격이 기니빔으로 발사`,
+    `${SAGE_BEAM_PROC_CHANCE}% chance a normal attack fires as a Guinea Beam instead`,
+    `${SAGE_BEAM_PROC_CHANCE}%の確率で通常攻撃がギニービームとして発射される`,
+    `${SAGE_BEAM_PROC_CHANCE}%概率普通攻击会变成吉妮光束`,
+  )}`;
 }
 
 // The info panel over the room. Everything about shards in one card (the bar and upgrade

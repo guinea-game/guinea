@@ -103,7 +103,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.guinea.adventure",
-      "versionCode": 28
+      "versionCode": 29
     },
     "web": {
       "favicon": "./assets/app-icon.png"

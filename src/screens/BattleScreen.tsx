@@ -159,6 +159,7 @@ export function BattleScreen({ game }: { game: UseGameState }) {
         carrotThrowId={battle.castIds.carrotThrow}
         chiliThrowId={battle.castIds.chiliThrow}
         meteorStrikeId={battle.meteorStrikeId}
+        beamProcId={battle.beamProcId}
         dropEvents={game.dropEvents}
         bossEntranceKey={bossEntranceKey}
         bossFirstMeet={!game.clearedStages.includes(state.stageNumber)}

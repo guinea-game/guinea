@@ -368,6 +368,12 @@ export const OUTFIT_COOLDOWN_REDUCTION_SEC: Partial<Record<Outfit, number>> = {
 // Multiplies skill effects while this outfit is equipped (see useAutoBattle's skillPower).
 export const OUTFIT_SKILL_POWER: Partial<Record<Outfit, number>> = {};
 
+// 현자기니: flat (not level-scaled) % chance a normal swing also fires a 기니빔-tier burst.
+export const SAGE_BEAM_PROC_CHANCE = 10;
+
+// 기사기니: normal (non-boss) kills before the next one dies instantly, Execute-style.
+export const KNIGHT_EXECUTE_STREAK = 3;
+
 // 복서기니: always fights by hand (no auto-battle at all, no 난타 needed) — but see
 // OUTFIT_NO_OFFLINE below, the tradeoff for that always-on manual fighting.
 export const OUTFIT_FORCED_MANUAL: Partial<Record<Outfit, boolean>> = {
@@ -406,6 +412,12 @@ export type OutfitStats = {
   foodBonusSec: number;
   shotsBeforeReload: number;
   reloadMs: number;
+  // % reduction to a boss's stun-skill proc chance (기사기니) — see useGameState's boss
+  // skill checkpoint roll.
+  bossStunResist: number;
+  // % chance a normal swing also fires a 기니빔-tier burst (현자기니), independent of the
+  // equipped skill slot and its own cooldown — see useAutoBattle's beamProcChance.
+  beamProcChance: number;
 };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
@@ -423,6 +435,8 @@ export function getOutfitStats(outfit: Outfit, level = 0): OutfitStats {
     foodBonusSec: OUTFIT_FOOD_DURATION_BONUS_SEC[outfit] ?? 0,
     shotsBeforeReload: OUTFIT_SHOTS_BEFORE_RELOAD[outfit] ?? 0,
     reloadMs: OUTFIT_RELOAD_MS[outfit] ?? 0,
+    bossStunResist: 0,
+    beamProcChance: 0,
   };
   switch (outfit) {
     case "default": // 음식 시간 +15초 → +90초
@@ -460,6 +474,28 @@ export function getOutfitStats(outfit: Outfit, level = 0): OutfitStats {
       stats.shotsBeforeReload += Math.floor(L / 5);
       stats.reloadMs -= L * 80;
       break;
+    // 기니상자 전용 코스메틱 동료 6종(투명기니 제외) — 패시브만, 액티브 스킬은 아직 없음.
+    case "nurseGini": // 공격력 +90% → +130%
+      buff.attack = (buff.attack ?? 0) + 90 + L * 4;
+      break;
+    case "archerGini": // 치명타 확률 +3%p → +8%p
+      buff.criticalChance = (buff.criticalChance ?? 0) + 3 + L * 0.5;
+      break;
+    case "detectiveGini": // 재료 드롭률 +5% → +20%
+      buff.dropRate = (buff.dropRate ?? 0) + 5 + L * 1.5;
+      break;
+    case "plainGini": // 공격력·골드·치명타 확률 각각 +1 → +3
+      buff.attack = (buff.attack ?? 0) + 1 + L * 0.2;
+      buff.gold = (buff.gold ?? 0) + 1 + L * 0.2;
+      buff.criticalChance = (buff.criticalChance ?? 0) + 1 + L * 0.2;
+      break;
+    case "knightGini": // 보스 기절형 스킬 발동 확률 -20% → -50%
+      stats.bossStunResist = 20 + L * 3;
+      break;
+    case "sageGini": // 경험치 +5% → +20%, 일반공격 10% 확률로 기니빔급 폭발(레벨 무관 고정)
+      buff.exp = (buff.exp ?? 0) + 5 + L * 1.5;
+      stats.beamProcChance = SAGE_BEAM_PROC_CHANCE;
+      break;
   }
   return stats;
 }
@@ -478,13 +514,13 @@ export const OUTFIT_GROWTH_HINT: Record<Outfit, [string, string, string, string]
   cowboyGini: ["재장전 -0.08초 (Lv5·10 탄창 +1)", "Reload -0.08s (Lv5/10: +1 round)", "リロード -0.08秒（Lv5・10 装弾数 +1）", "装填 -0.08秒（Lv5/10 弹仓 +1）"],
   // No stat is tied to its level — see getOutfitStats' switch, which has no case for it at all.
   transparentGini: ["성장 효과 없음 (그냥 투명해요)", "No growth effect (just transparent)", "成長効果なし（ただ透明なだけ）", "没有成长效果（只是透明而已）"],
-  // 기니상자 전용 코스메틱 동료 3종 — 역시 레벨에 붙은 스탯이 없음(getOutfitStats에 케이스 없음).
-  nurseGini: ["성장 효과 없음 (장식용 동료)", "No growth effect (cosmetic companion)", "成長効果なし（装飾用の仲間）", "没有成长效果（装饰用同伴）"],
-  archerGini: ["성장 효과 없음 (장식용 동료)", "No growth effect (cosmetic companion)", "成長効果なし（装飾用の仲間）", "没有成长效果（装饰用同伴）"],
-  detectiveGini: ["성장 효과 없음 (장식용 동료)", "No growth effect (cosmetic companion)", "成長効果なし（装飾用の仲間）", "没有成长效果（装饰用同伴）"],
-  plainGini: ["성장 효과 없음 (장식용 동료)", "No growth effect (cosmetic companion)", "成長効果なし（装飾用の仲間）", "没有成长效果（装饰用同伴）"],
-  knightGini: ["성장 효과 없음 (장식용 동료)", "No growth effect (cosmetic companion)", "成長効果なし（装飾用の仲間）", "没有成长效果（装饰用同伴）"],
-  sageGini: ["성장 효과 없음 (장식용 동료)", "No growth effect (cosmetic companion)", "成長効果なし（装飾用の仲間）", "没有成长效果（装饰用同伴）"],
+  // 기니상자 전용 코스메틱 동료 6종(투명기니 제외) — 패시브 성장은 있고, 액티브 스킬은 아직 없음.
+  nurseGini: ["공격력 +4%", "Attack +4%", "攻撃力 +4%", "攻击力 +4%"],
+  archerGini: ["치명타 확률 +0.5%p", "Crit chance +0.5pp", "クリティカル率 +0.5%", "暴击率 +0.5%"],
+  detectiveGini: ["재료 드롭률 +1.5%", "Item drop rate +1.5%", "素材ドロップ率 +1.5%", "材料掉落率 +1.5%"],
+  plainGini: ["공격력·골드·치명타 확률 +0.2%", "Attack/Gold/Crit chance +0.2% each", "攻撃力・ゴールド・クリ率 +0.2%", "攻击力/金币/暴击率 各+0.2%"],
+  knightGini: ["보스 기절 스킬 저항 +3%p", "Boss stun resist +3pp", "ボスの気絶スキル耐性 +3%", "Boss眩晕技能抗性 +3%"],
+  sageGini: ["경험치 +1.5%", "EXP +1.5%", "経験値 +1.5%", "经验值 +1.5%"],
 };
 
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value}`;

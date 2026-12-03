@@ -5,6 +5,7 @@ import { playSfx } from "../sound";
 import { playHaptic } from "../haptics";
 import {
   COMPANION_IAIDO_MULTIPLIER,
+  COMPANION_KNIGHT_STRIKE_MULTIPLIER,
   COMPANION_UPPERCUT_GAP_MS,
   COMPANION_UPPERCUT_HITS,
   COMPANION_UPPERCUT_HIT_RATIO,
@@ -74,6 +75,7 @@ export function useAutoBattle({
   onDefeat,
   onBonusGold,
   onMiss,
+  onHit,
   equippedSkill,
   now,
   paused = false,
@@ -83,6 +85,8 @@ export function useAutoBattle({
   shotsBeforeReload = 0,
   reloadMs = 0,
   attacksDisabled = false,
+  beamProcChance = 0,
+  knightExecuteArmed = false,
 }: {
   attack: number;
   criticalDamage: number;
@@ -122,6 +126,9 @@ export function useAutoBattle({
   onBonusGold: (amount: number) => void;
   // Called on every whiffed strike (for the hidden "missed N times" quest).
   onMiss?: () => void;
+  // Called on every landed hit, wherever dealDamage actually lands one — 간호사기니's food
+  // buff extension.
+  onHit?: () => void;
   equippedSkill: SkillId | null;
   // Live clock, ticked by the caller — drives isAutoBattle off the 난타 skill's active window.
   now: number;
@@ -147,6 +154,14 @@ export function useAutoBattle({
   // (equipped active skills still work fine; see skipEnemy below for how it still clears
   // regular mobs).
   attacksDisabled?: boolean;
+  // 현자기니: % chance each normal swing also fires an independent 기니빔-tier burst, on top
+  // of (never instead of) the swing's own attack — unrelated to the equipped skill or its
+  // cooldown. 0 = off (every other outfit).
+  beamProcChance?: number;
+  // 기사기니: true for exactly the swing meant to finish this (non-boss) enemy off outright,
+  // whatever its remaining hp — the caller (useGameState) arms this once every
+  // KNIGHT_EXECUTE_STREAK kills and disarms it the instant this lands.
+  knightExecuteArmed?: boolean;
 }) {
   const [enemyHp, setEnemyHp] = useState(enemyMaxHp);
   const [phase, setPhase] = useState<BattlePhase>("idle");
@@ -225,6 +240,7 @@ export function useAutoBattle({
   const onDefeatRef = useRef(onDefeat);
   const onBonusGoldRef = useRef(onBonusGold);
   const onMissRef = useRef(onMiss);
+  const onHitRef = useRef(onHit);
   const equippedSkillRef = useRef(equippedSkill);
   const instantKillRef = useRef(instantKill);
   const skillTimersRef = useRef(INITIAL_SKILL_TIMERS);
@@ -241,6 +257,11 @@ export function useAutoBattle({
   const eventTimersRef = useRef<Timer[]>([]);
   const shotsBeforeReloadRef = useRef(shotsBeforeReload);
   const reloadMsRef = useRef(reloadMs);
+  const beamProcChanceRef = useRef(beamProcChance);
+  // Bumped every swing that procs 현자기니's bonus beam — the scene plays the same Guinea
+  // Beam visual the equipped skill itself uses.
+  const [beamProcId, setBeamProcId] = useState(0);
+  const knightExecuteArmedRef = useRef(knightExecuteArmed);
   // Shots fired since the last reload — persists across kills/enemies (it's the gun's
   // cylinder, not a per-fight thing), reset to 0 the moment a reload completes. Only ever
   // advances in the auto-battle loop (manual taps, e.g. during a skill's tap window, don't
@@ -260,9 +281,10 @@ export function useAutoBattle({
   const loopGenRef = useRef(0);
   // Set while auto-battle runs: empties the cylinder in one burst (카우보이기니's tap).
   const fanRef = useRef<(() => void) | null>(null);
-  // 암살기니's companion skill (암습): forces the very next swing's first strike to crit
-  // (bypassing even missChance) and adds one extra strike to that same swing. Each flag is
-  // consumed the instant it's used, whichever comes first — the auto loop or a manual tap.
+  // Two general one-shot flags consumed by whichever swing comes next, auto or manual tap,
+  // whichever fires first: 암살기니's companion skill (암습) sets both at once (forces a crit,
+  // bypassing even missChance, and adds one extra strike); 궁수기니's 조준 사격 sets only the
+  // crit one, 그냥기니's 그냥 있기 only the extra strike (see armGuaranteedCrit/armExtraHit).
   const ambushCritRef = useRef(false);
   const ambushExtraRef = useRef(false);
 
@@ -322,6 +344,9 @@ export function useAutoBattle({
     onDefeatRef.current = onDefeat;
     onBonusGoldRef.current = onBonusGold;
     onMissRef.current = onMiss;
+    onHitRef.current = onHit;
+    beamProcChanceRef.current = beamProcChance;
+    knightExecuteArmedRef.current = knightExecuteArmed;
     equippedSkillRef.current = equippedSkill;
     instantKillRef.current = instantKill;
     phaseRef.current = phase;
@@ -389,6 +414,7 @@ export function useAutoBattle({
 
   // Lands one hit on the current enemy. Returns true if it killed it.
   const dealDamage = useCallback((damage: number, critical: boolean) => {
+    onHitRef.current?.();
     pushDamageEvent(damage, critical);
     playSfx(critical ? "crit" : "hit");
     playHaptic(critical ? "crit" : "hit");
@@ -403,7 +429,13 @@ export function useAutoBattle({
     let nextHp = Math.max(0, hpRef.current - damage);
     // Execute (passive): a hit that leaves the enemy low enough finishes it off.
     const executeRatio = EXECUTE_HP_RATIO + executeBonusRef.current / 100;
-    const executed = equippedSkillRef.current === "execute" && nextHp > 0 && nextHp <= maxHpRef.current * executeRatio;
+    let executed = equippedSkillRef.current === "execute" && nextHp > 0 && nextHp <= maxHpRef.current * executeRatio;
+    // 기사기니: this swing was armed to finish the enemy off outright, whatever's left of it
+    // (never a real boss) — same Execute finisher as above, just not gated on remaining hp.
+    if (!executed && knightExecuteArmedRef.current && !bossRef.current && nextHp > 0) {
+      executed = true;
+      knightExecuteArmedRef.current = false;
+    }
     if (executed) {
       nextHp = 0;
       setExecuteId((value) => value + 1);
@@ -505,6 +537,23 @@ export function useAutoBattle({
           shotsFiredRef.current += 1;
           setShotId((value) => value + 1);
           setFannedShot(false);
+        }
+        // 현자기니: an independent roll, on top of (never instead of) this swing's own
+        // attack below — same damage formula as the equipped 기니빔 skill (castSkill's
+        // "beam" branch), timed off the same BEAM_TIMING.hit so the Guinea Beam visual's
+        // charge/fire/hit plays out in full before it lands.
+        if (beamProcChanceRef.current > 0 && Math.random() * 100 < beamProcChanceRef.current) {
+          setBeamProcId((value) => value + 1);
+          const epoch = enemyEpochRef.current;
+          const hitTimer = setTimeout(() => {
+            if (epoch !== enemyEpochRef.current) return;
+            if (phaseRef.current === "defeated" || phaseRef.current === "entering") return;
+            const beamDamage = bossRef.current
+              ? Math.ceil(maxHpRef.current * Math.min(BEAM_BOSS_MAX_RATIO, BEAM_BOSS_HP_RATIO * skillPowerRef.current))
+              : hpRef.current;
+            dealDamage(beamDamage, true);
+          }, BEAM_TIMING.hit);
+          eventTimersRef.current.push(hitTimer);
         }
         const { isCritical, damage, missed, firstStrike } = rollAttack();
         const strikes = rollStrikes();
@@ -814,10 +863,19 @@ export function useAutoBattle({
     ambushCritRef.current = true;
     ambushExtraRef.current = true;
   }, []);
+  // 궁수기니's companion skill (조준 사격): the crit half of flagAmbush alone.
+  const armGuaranteedCrit = useCallback(() => {
+    ambushCritRef.current = true;
+  }, []);
+  // 그냥기니's companion skill (그냥 있기): the extra-strike half of flagAmbush alone.
+  const armExtraHit = useCallback(() => {
+    ambushExtraRef.current = true;
+  }, []);
 
-  // One immediate strike outside the normal swing cadence — 사무라이기니's 거합 and 마녀기니's
-  // 마력 폭발 (companion skills), both a single hit worth `multiplier` normal attacks landing
-  // right now. Same enemy-gone guard as the thrown skills (carrotThrow, meteor, ...) above.
+  // One immediate strike outside the normal swing cadence — 사무라이기니's 거합, 마녀기니's
+  // 마력 폭발/현자기니's 주문 영창 (both share the same function), and 기사기니's 방패 강타
+  // (companion skills), each a single hit worth `multiplier` normal attacks landing right
+  // now. Same enemy-gone guard as the thrown skills (carrotThrow, meteor, ...) above.
   const strikeOnce = useCallback(
     // `onLand` fires at the exact instant the hit actually lands (same spot dealDamage is
     // called, in both the posed and un-posed paths) — 거합/마력 폭발 use it to bump the same
@@ -867,6 +925,12 @@ export function useAutoBattle({
   // swaps it to the arcane-blast version whenever the equipped outfit is witch.
   const strikeArcaneBurst = useCallback(
     () => strikeOnce(criticalDamageRef.current / 100, true, () => setExecuteId((value) => value + 1)),
+    [strikeOnce],
+  );
+  // 기사기니's companion skill (방패 강타): one immediate hit, flagged a crit for the visual
+  // punch — reuses the Execute finisher too (dash+slash, same as the passive and 처형 streak).
+  const strikeKnightBash = useCallback(
+    () => strikeOnce(COMPANION_KNIGHT_STRIKE_MULTIPLIER, true, () => setExecuteId((value) => value + 1)),
     [strikeOnce],
   );
   // 복서기니's companion skill (어퍼컷): several quick hits instead of one big one — each still
@@ -964,6 +1028,7 @@ export function useAutoBattle({
     executeId,
     reviveId,
     castIds,
+    beamProcId,
     meteorStrikeId,
     lastKillExecuted,
     resetEnemy,
@@ -977,8 +1042,11 @@ export function useAutoBattle({
     restoreSkillTimers,
     reduceSkillCooldown,
     flagAmbush,
+    armGuaranteedCrit,
+    armExtraHit,
     strikeIaido,
     strikeArcaneBurst,
+    strikeKnightBash,
     strikeUppercut,
     firstStrikeId,
     // The "고정" badge: still locked to auto, except while a manual-window skill the player

@@ -696,6 +696,10 @@ export const effects = {
   // icon: 148x104, 30 frames — `node tools/pixelfx-export.mjs melee/dagger-flurry --out
   // barrage-flurry --opts '{"palette":[...]}'`.
   barrageFlurry: require("../assets/effects/barrage-flurry-strip.webp"),
+  // 궁수기니's attack: a looping arrow in flight, fired from where she stands at every swing
+  // (ArcherArrow.tsx). 112x112 (padded from 112x32), 18 frames —
+  // `node tools/pixelfx-export.mjs projectiles/arrow --square`.
+  arrow: require("../assets/effects/arrow-strip.webp"),
   // Looping teleport pad under the player on Teleport's cast — pixelfx's own default purple
   // already matches the skill's own icon, no recolor needed: 96x104, 72 frames —
   // `node tools/pixelfx-export.mjs scifi/teleporter-pad --out teleport-pad`.

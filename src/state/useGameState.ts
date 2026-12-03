@@ -34,11 +34,12 @@ import {
   COMPANION_CHEF_CRIT_BONUS,
   COMPANION_CHEF_DROP_DOUBLE_BONUS,
   COMPANION_FOOD_BOOST_MULTIPLIER,
+  COMPANION_NURSE_ACTIVE_FOOD_EXTEND_MS,
   COMPANION_REDUCE_COOLDOWN_MS,
   COMPANION_SKILL_COOLDOWN_MS,
   COMPANION_SKILL_WINDOW_MS,
 } from "./companionSkills";
-import { BUFF_SLOT_PRICES, BUFFS, DISH_BUFF_DURATION_MS, getOutfitName, GRADE_GOLD_MULTIPLIER, INSTANT_DISHES, OUTFIT_FORCED_MANUAL, OUTFIT_NAMES, OUTFIT_NO_ATTACK, OUTFIT_SKILL_POWER, OUTFIT_SURE_DROPS, emptyBuffSlots, getOutfitStats, getBuffTotals, peekGrade, pushGrade, shiftGrade, type CookGrade } from "./buffs";
+import { BUFF_SLOT_PRICES, BUFFS, DISH_BUFF_DURATION_MS, getOutfitName, GRADE_GOLD_MULTIPLIER, INSTANT_DISHES, KNIGHT_EXECUTE_STREAK, OUTFIT_FORCED_MANUAL, OUTFIT_NAMES, OUTFIT_NO_ATTACK, OUTFIT_SKILL_POWER, OUTFIT_SURE_DROPS, emptyBuffSlots, getOutfitStats, getBuffTotals, peekGrade, pushGrade, shiftGrade, type CookGrade } from "./buffs";
 import { GROCERY, applyDiscount, getSellPrice, getShortfall } from "./grocery";
 import { canCook, consumeIngredients, getKnownRecipes, isRecipeForSale, RECIPES } from "./recipes";
 import { canQueuePotJob, collectPotJob, normalizePotQueue, queuePotJob, rushPotJob } from "./pot";
@@ -91,6 +92,11 @@ export const LOOT_COIN_GAP_MS = 280;
 // celebration's ad adds on top.
 export const FIRST_CLEAR_GEMS = 25;
 export const FIRST_CLEAR_AD_GEMS = 25;
+// 회차 전환(applyLoopAdvance) 때 공격력 등은 초기값으로 리셋되지만 골드는 그대로 두면 모아둔
+// 돈으로 바로 강화를 질러 초반 스테이지를 원킬내 버리므로, 넘어갈 때 이 금액까지만 유지한다.
+export const LOOP_ADVANCE_GOLD_CAP = 5000;
+// 간호사기니: 공격이 적중할 때마다 지금 돌고 있는 음식 버프들의 남은 시간이 이만큼 늘어난다.
+export const NURSE_FOOD_EXTEND_MS = 1000;
 // 투명기니 (OUTFIT_NO_ATTACK, buffs.ts): how long each regular mob gets before it's passed by.
 export const TRANSPARENT_SKIP_MS = 3000;
 // A retry after the boss fled (watching an ad) gets this share of the usual time limit: the
@@ -246,6 +252,14 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   // 탐험기니's companion skill (보물 탐지): doubles the very next non-boss kill's gold. A plain
   // ref, not state — it's consumed (and gone) well before any render would need to show it.
   const explorerGoldX2Ref = useRef(false);
+  // 기사기니: KNIGHT_EXECUTE_STREAK normal (non-boss) kills while equipped arm the next one to
+  // die outright, whatever's left of it — see handleEnemyDefeat below and useAutoBattle's
+  // knightExecuteArmed. Not saved — losing a partial streak on app restart doesn't matter.
+  const knightKillStreakRef = useRef(0);
+  const [knightExecuteArmed, setKnightExecuteArmed] = useState(false);
+  // 탐정기니's companion skill (탐문): guarantees the very next kill's drop, same lifetime
+  // rules as explorerGoldX2Ref above.
+  const detectiveSureDropRef = useRef(false);
   const companionSkillWindowActive = now < companionSkillActiveUntil;
   const companionFoodBoost = state.equippedOutfit === "default" && companionSkillWindowActive ? COMPANION_FOOD_BOOST_MULTIPLIER : 1;
   const companionChefCritBonus = state.equippedOutfit === "chefGini" && companionSkillWindowActive ? COMPANION_CHEF_CRIT_BONUS : 0;
@@ -257,12 +271,13 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   const outfitStats = getOutfitStats(state.equippedOutfit, getCompanionLevel(state, state.equippedOutfit));
   const outfitBuff = outfitStats.buff;
   const dishBuffs = getBuffTotals(buffSlots, now);
-  // The companion's cooking/drop quirks (셰프기니, 탐험기니's milestone) ride along with the
-  // dish totals, since that's where the kitchen and drop rolls read them.
+  // The companion's cooking/drop/exp quirks (셰프기니, 탐험기니's milestone, 현자기니) ride along
+  // with the dish totals, since that's where the kitchen/drop/exp calcs read them.
   const foodBuffs = {
     ...dishBuffs,
     cookSpeed: dishBuffs.cookSpeed + (outfitBuff.cookSpeed ?? 0) + getLabCookSpeedBonus(state),
     dropRate: dishBuffs.dropRate + (outfitBuff.dropRate ?? 0),
+    exp: dishBuffs.exp + (outfitBuff.exp ?? 0),
   };
   // 가방 연구 (lab.ts): how many of one item a slot holds right now.
   const bagStackSize = getLabBagStackSize(state);
@@ -596,6 +611,23 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
       }));
       return;
     }
+    // 기사기니's execute streak (KNIGHT_EXECUTE_STREAK, see above): this closure's own
+    // `knightExecuteArmed` is still whatever it was going into this kill (the setState below
+    // only takes effect next render), so true here means this very kill was the forced one —
+    // consume it and start fresh, rather than also counting it toward the next streak.
+    if (!boss) {
+      if (knightExecuteArmed) {
+        setKnightExecuteArmed(false);
+      } else if (state.equippedOutfit === "knightGini") {
+        const streak = knightKillStreakRef.current + 1;
+        if (streak >= KNIGHT_EXECUTE_STREAK) {
+          knightKillStreakRef.current = 0;
+          setKnightExecuteArmed(true);
+        } else {
+          knightKillStreakRef.current = streak;
+        }
+      }
+    }
     // A gift kill (right after the intro) pays at least enough for the first upgrade over
     // the three of them, and always drops one 초록 젤리 for the recipe tutorial.
     const gift = (state.giftKills ?? 0) > 0 && !boss;
@@ -603,6 +635,10 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     const explorerBoosted = explorerGoldX2Ref.current && !boss;
     if (explorerBoosted) explorerGoldX2Ref.current = false;
     const goldReward = Math.round((gift ? Math.max(rawGold, GIFT_KILL_GOLD) : rawGold) * (explorerBoosted ? 2 : 1));
+    // 탐정기니's companion skill (탐문): guarantees this kill's drop, same read-once-and-consume
+    // shape as explorerBoosted above.
+    const detectiveSureDrop = detectiveSureDropRef.current;
+    if (detectiveSureDrop) detectiveSureDropRef.current = false;
     // The boss's first life: it pays its share and gets back up enraged. Its second life gets
     // a fresh clock once it's on its feet (see the effect by the flee timer). Skipped entirely
     // for the half of boss fights rolled with no second phase (see startBossFight) — that
@@ -683,7 +719,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
       doubleChance: dropDouble + companionChefDropBoost,
       bossOnlyDouble: labBossDoubleBonus,
       bossSure: bossDropSure > 0,
-      allSure: OUTFIT_SURE_DROPS[state.equippedOutfit] ?? false,
+      allSure: (OUTFIT_SURE_DROPS[state.equippedOutfit] ?? false) || detectiveSureDrop,
     };
     // A mid-boss drops what its kind does, twice over.
     const rolled = [
@@ -801,7 +837,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         experience,
       };
     });
-  }, [boss, bossPhase, bossHasPhaseTwo, miniBoss, goldenMini, strayKind, state.stageKills, state.stageMiniBosses, state.bossKills, state.runSeed, state.stageNumber, state.inventory, state.bagExpansions, state.bossesCleared, state.highestStageNumber, state.loopsCompleted, state.purchasedOutfits, state.equippedOutfit, dropRate, vegetableDrop, seafoodDrop, dropDouble, bossDropSure, expBonus, startBossFight, state.giftKills, state.giftLootExplained, bossTimeLimitMs, state.buffSlots, state.stageStars, companionChefDropBoost, bagStackSize, labBossDoubleBonus, goldenChance, labBossTimeMs]);
+  }, [boss, bossPhase, bossHasPhaseTwo, miniBoss, goldenMini, strayKind, state.stageKills, state.stageMiniBosses, state.bossKills, state.runSeed, state.stageNumber, state.inventory, state.bagExpansions, state.bossesCleared, state.highestStageNumber, state.loopsCompleted, state.purchasedOutfits, state.equippedOutfit, dropRate, vegetableDrop, seafoodDrop, dropDouble, bossDropSure, expBonus, startBossFight, state.giftKills, state.giftLootExplained, bossTimeLimitMs, state.buffSlots, state.stageStars, companionChefDropBoost, bagStackSize, labBossDoubleBonus, goldenChance, labBossTimeMs, knightExecuteArmed]);
 
   // The loop-4+ 기니상자 reveal (see loopBox below) holds the actual transition back a beat
   // so the box can be opened first; this is the part that was previously confirmLoopAdvance's
@@ -809,8 +845,10 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   // forever, for the loop-gated outfits/comics below — only the difficulty curve itself no
   // longer scales off it, see getDifficultyStage), and 공격력/치명타 피해/치명타 확률/골드
   // 획득 reset to their fresh-save values so every loop climbs the exact same curve instead
-  // of starting instantly overpowered — 공속(보석 스탯)은 그대로 둠. `wonOutfit` is whatever
-  // openLoopBox found in the box (or null, including every loop before 4 — there's no box then).
+  // of starting instantly overpowered — 공속(보석 스탯)은 그대로 둠. 골드는 완전히 리셋하진
+  // 않지만 LOOP_ADVANCE_GOLD_CAP까지만 남겨서(쌓아둔 돈으로 바로 강화를 질러 초반을 원킬내는
+  // 걸 막음) `wonOutfit` is whatever openLoopBox found in the box (or null, including every
+  // loop before 4 — there's no box then).
   const applyLoopAdvance = (wonOutfit: Outfit | null) => {
     setState((previous) => {
       const loopsCompleted = (previous.loopsCompleted ?? 0) + 1;
@@ -827,6 +865,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         loopsCompleted,
         purchasedOutfits,
         currentStage: getStageLabel(0),
+        gold: Math.min(previous.gold, LOOP_ADVANCE_GOLD_CAP),
         attack: initialState.attack,
         criticalDamage: initialState.criticalDamage,
         criticalChance: initialState.criticalChance,
@@ -891,6 +930,31 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     setLoopBox({ opened: false, outfit: null });
   };
 
+
+  // 간호사기니: pushes every still-running food buff's expiry out by `ms` — her passive (every
+  // landed hit, NURSE_FOOD_EXTEND_MS, gated to while she's actually equipped since onHit fires
+  // off whatever's equipped at the moment) and her companion skill (응급처치,
+  // COMPANION_NURSE_ACTIVE_FOOD_EXTEND_MS, no gate needed — the cast itself only happens while
+  // she's equipped) both go through this.
+  const extendFoodBuffs = useCallback((ms: number, requireOutfit?: Outfit) => {
+    setState((previous) => {
+      if (requireOutfit && previous.equippedOutfit !== requireOutfit) return previous;
+      const slots = previous.buffSlots ?? emptyBuffSlots();
+      const hitAt = Date.now();
+      let changed = false;
+      const nextSlots = slots.map((slot) => {
+        if (slot && slot.expiresAt > hitAt) {
+          changed = true;
+          return { ...slot, expiresAt: slot.expiresAt + ms };
+        }
+        return slot;
+      });
+      return changed ? { ...previous, buffSlots: nextSlots } : previous;
+    });
+  }, []);
+  const extendFoodBuffsOnHit = useCallback(() => {
+    extendFoodBuffs(NURSE_FOOD_EXTEND_MS, "nurseGini");
+  }, [extendFoodBuffs]);
 
   // Gold that isn't a kill reward (the Steal skill) still counts toward the gold quest.
   const addBonusGold = useCallback((amount: number) => {
@@ -1038,6 +1102,8 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     // 카우보이기니's companion skill (연속 사격): 0 disables the reload mechanic for the window.
     shotsBeforeReload: companionCowboyNoReload ? 0 : outfitStats.shotsBeforeReload,
     reloadMs: outfitStats.reloadMs,
+    beamProcChance: outfitStats.beamProcChance,
+    knightExecuteArmed: state.equippedOutfit === "knightGini" ? knightExecuteArmed : false,
     extraHitChance: foodBuffs.extraHit + outfitStats.extraHitChance,
     executeBonus: foodBuffs.execute,
     enemyMaxHp,
@@ -1046,6 +1112,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     speedMultiplier: battleSpeed,
     onDefeat: handleEnemyDefeat,
     onBonusGold: addBonusGold,
+    onHit: extendFoodBuffsOnHit,
     // Only 테토기니 whiffs; each one counts toward the hidden 헛스윙 quests.
     onMiss: () => setState((previous) => (previous.equippedOutfit === "tetoGini" ? { ...previous, tetoMisses: (previous.tetoMisses ?? 0) + 1 } : previous)),
     equippedSkill: state.equippedSkill ?? null,
@@ -1116,9 +1183,27 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         // TRANSPARENT_SKIP_MS. Does nothing against a real boss, same as the passive.
         if (!boss) battle.skipEnemy();
         break;
+      case "nurseGini":
+        extendFoodBuffs(COMPANION_NURSE_ACTIVE_FOOD_EXTEND_MS);
+        break;
+      case "archerGini":
+        battle.armGuaranteedCrit();
+        break;
+      case "detectiveGini":
+        detectiveSureDropRef.current = true;
+        break;
+      case "plainGini":
+        battle.armExtraHit();
+        break;
+      case "knightGini":
+        battle.strikeKnightBash();
+        break;
+      case "sageGini":
+        battle.strikeArcaneBurst();
+        break;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.equippedOutfit, companionSkillReadyAt, battlePaused, bossIntroPending, battle.phase, battle, boss]);
+  }, [state.equippedOutfit, companionSkillReadyAt, battlePaused, bossIntroPending, battle.phase, battle, boss, extendFoodBuffs]);
 
   // Personal best: the biggest single hit.
   useEffect(() => {
@@ -1252,18 +1337,23 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
       plan.synced = true;
     }
     if (battle.enemyHp <= 0) return;
+    // 기사기니: known ahead of the roll (fixed per monster, see bossSkills.ts), so a "stun"
+    // kind's own checkpoint chance can be shaved down before rolling it — a "heal" kind
+    // rolls at its usual chance either way.
+    const skill = getBossSkill(getEnemyKind(state.stageNumber));
+    const stunResist = state.equippedOutfit === "knightGini" && skill.kind === "stun" ? outfitStats.bossStunResist : 0;
     let castIndex = -1;
     bossSkillCheckpoints.forEach((checkpoint, index) => {
       if (plan.resolved[index] || battle.enemyHp > plan.maxHp * checkpoint.hpRatio) return;
       plan.resolved[index] = true;
-      if (castIndex === -1 && Math.random() < checkpoint.chance) castIndex = index;
+      const chance = checkpoint.chance * (1 - stunResist / 100);
+      if (castIndex === -1 && Math.random() < chance) castIndex = index;
     });
     if (castIndex === -1) return;
     // Deferred out of the effect body itself (react-hooks/set-state-in-effect), same as the
     // boss timer effect above — the condition is still evaluated synchronously on every hp
     // change, only the resulting state changes are pushed to a fresh macrotask.
     const timer = setTimeout(() => {
-      const skill = getBossSkill(getEnemyKind(state.stageNumber));
       setBossSkillConfig(skill);
       setBossSkillCastId((id) => id + 1);
       if (skill.kind === "stun") {
@@ -1279,7 +1369,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     }, 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boss, bossPhase, bossTimerStartedAt, state.stageNumber, battle.enemyHp, battle.enemyId, enemyMaxHp]);
+  }, [boss, bossPhase, bossTimerStartedAt, state.stageNumber, state.equippedOutfit, outfitStats.bossStunResist, battle.enemyHp, battle.enemyId, enemyMaxHp]);
 
   const continueStage = () => {
     setStageAnnouncement(null);

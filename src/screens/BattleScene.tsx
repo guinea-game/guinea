@@ -16,6 +16,7 @@ import { StageAdvanceBanner } from "../components/StageAdvanceBanner";
 import { BossFleeBanner } from "../components/BossFleeBanner";
 import { BossEntranceBanner } from "../components/BossEntranceBanner";
 import { WITCH_SPELL_LIFE_MS, WITCH_TRAVEL_MS, WitchSpell } from "../components/WitchSpell";
+import { ARCHER_ARROW_LIFE_MS, ARCHER_ARROW_TRAVEL_MS, ArcherArrow } from "../components/ArcherArrow";
 import { playSfx } from "../sound";
 import { playHaptic } from "../haptics";
 import { formatGameNumber } from "../state/gameMath";
@@ -365,6 +366,7 @@ export function BattleScene({
   carrotThrowId: rawCarrotThrowId,
   chiliThrowId: rawChiliThrowId,
   meteorStrikeId: rawMeteorStrikeId = 0,
+  beamProcId: rawBeamProcId = 0,
   dropEvents,
   bossEntranceKey,
   bossFirstMeet = false,
@@ -465,6 +467,9 @@ export function BattleScene({
   chiliThrowId: number;
   // Bumped per falling 운석 낙하 meteor (the cast's, then one per mob of the shower).
   meteorStrikeId?: number;
+  // Bumped per swing 현자기니's bonus 기니빔 proc fires on (useAutoBattle's beamProcId) —
+  // plays the same Guinea Beam visual as the equipped skill, independent of it.
+  beamProcId?: number;
   dropEvents: DropEvent[];
   // Set while a freshly spawned boss waits to be tapped (useGameState's bossIntroPending).
   bossEntranceKey: string | null;
@@ -533,6 +538,7 @@ export function BattleScene({
   const { id: bossReviveId } = useSkillEvent(rawBossReviveId, 0);
   // Guinea Beam holds a crit pose from the cast until the beam has faded.
   const { id: beamId, active: beaming } = useSkillEvent(rawBeamId, BEAM_TIMING.end);
+  const { id: beamProcId } = useSkillEvent(rawBeamProcId, BEAM_TIMING.end);
   const steal = useSkillEvent(rawStealId, STEAL_DURATION);
   const focus = useSkillEvent(rawFocusId, FOCUS_DURATION);
   const barrage = useSkillEvent(rawBarrageId, BARRAGE_DURATION);
@@ -583,12 +589,14 @@ export function BattleScene({
         ? `teleport-${teleportId}`
         : null;
 
-  // 마녀기니 casts instead of swinging: one WitchSpell per attack, dropped once it's played out.
+  // 마녀기니/현자기니 cast instead of swinging: one WitchSpell per attack, dropped once it's
+  // played out. (현자기니's own 기니빔 proc, see beamProcId above, plays independently on top.)
   const isWitch = outfit === "witchGini";
+  const isSpellcaster = isWitch || outfit === "sageGini";
   const [witchSpells, setWitchSpells] = useState<{ id: number; critical: boolean }[]>([]);
   const witchSpellId = useRef(0);
   useEffect(() => {
-    if (!isWitch || phase !== "attacking" || skillPoseKey) return;
+    if (!isSpellcaster || phase !== "attacking" || skillPoseKey) return;
     const id = ++witchSpellId.current;
     // Deferred out of the effect body (react-hooks/set-state-in-effect).
     const add = setTimeout(() => setWitchSpells((spells) => [...spells, { id, critical }]), 0);
@@ -597,7 +605,21 @@ export function BattleScene({
     setTimeout(() => setWitchSpells((spells) => spells.filter((spell) => spell.id !== id)), WITCH_SPELL_LIFE_MS);
     return () => clearTimeout(add);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, isWitch]);
+  }, [phase, isSpellcaster]);
+
+  // 궁수기니: same idea as the witch's bolt above, one arrow per swing — but no burst, the
+  // normal hit feedback (damage number, crit flash) is the impact.
+  const isArcher = outfit === "archerGini";
+  const [archerArrows, setArcherArrows] = useState<{ id: number; critical: boolean }[]>([]);
+  const archerArrowId = useRef(0);
+  useEffect(() => {
+    if (!isArcher || phase !== "attacking" || skillPoseKey) return;
+    const id = ++archerArrowId.current;
+    const add = setTimeout(() => setArcherArrows((arrows) => [...arrows, { id, critical }]), 0);
+    setTimeout(() => setArcherArrows((arrows) => arrows.filter((arrow) => arrow.id !== id)), ARCHER_ARROW_LIFE_MS);
+    return () => clearTimeout(add);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, isArcher]);
 
   const enemyAnimation: EnemyAnimation =
     phase === "hit" ? "hit" : phase === "defeated" && !skipped ? "die" : "idle";
@@ -890,6 +912,17 @@ export function BattleScene({
             />
           )}
 
+          {/* 현자기니's bonus proc — same Guinea Beam visual as the equipped skill, keyed
+          separately so the two never fight over one mount. */}
+          {beamProcId > 0 && fightersWidth > 0 && (
+            <BeamEffect
+              key={`beam-proc-${beamProcId}`}
+              mouth={{ left: playerCenterLeft + 34, bottom: FIGHTERS_BOTTOM + 48 }}
+              targetLeft={enemyCenterLeft + 20}
+              enemy={{ left: enemyCenterLeft, bottom: FIGHTERS_BOTTOM + enemySize * 0.45 }}
+            />
+          )}
+
           {carrotThrowId > 0 && fightersWidth > 0 && (
             <CarrotThrowEffect
               key={`carrot-throw-${carrotThrowId}`}
@@ -913,8 +946,26 @@ export function BattleScene({
                 key={`witch-${spell.id}`}
                 critical={spell.critical}
                 travelMs={WITCH_TRAVEL_MS / battleSpeed}
-                // Just in front of her, at wand height — not out of her mouth like the beam.
-                from={{ left: playerCenterLeft + 66, bottom: FIGHTERS_BOTTOM + 42 }}
+                // 마녀기니: just in front of her, at wand height (held low, at her side) — not
+                // out of her mouth like the beam. 현자기니 holds her staff raised well above
+                // her head instead (much taller sprite too, SAGE_FIT=1.3), so the same wand
+                // height would read as firing from round her feet — measured off her own
+                // sprite instead of reusing witch's.
+                from={
+                  outfit === "sageGini"
+                    ? { left: playerCenterLeft + 66, bottom: FIGHTERS_BOTTOM + 82 }
+                    : { left: playerCenterLeft + 66, bottom: FIGHTERS_BOTTOM + 42 }
+                }
+                to={{ left: enemyCenterLeft, bottom: FIGHTERS_BOTTOM + enemySize * 0.45 }}
+              />
+            ))}
+          {fightersWidth > 0 &&
+            archerArrows.map((arrow) => (
+              <ArcherArrow
+                key={`archer-${arrow.id}`}
+                critical={arrow.critical}
+                travelMs={ARCHER_ARROW_TRAVEL_MS / battleSpeed}
+                from={{ left: playerCenterLeft + 50, bottom: FIGHTERS_BOTTOM + 50 }}
                 to={{ left: enemyCenterLeft, bottom: FIGHTERS_BOTTOM + enemySize * 0.45 }}
               />
             ))}
@@ -971,11 +1022,11 @@ export function BattleScene({
             <ExecuteEffect
               key={`execute-${executeId}`}
               home={{ left: playerCenterLeft, bottom: bodyBottom }}
-              // 마녀기니 doesn't blink over to the enemy — no dash, an arcane blast lands from range.
-              arrival={{ left: isWitch ? playerCenterLeft : arrivalCenterLeft, bottom: bodyBottom }}
+              // 마녀기니/현자기니 don't blink over to the enemy — no dash, an arcane blast lands from range.
+              arrival={{ left: isSpellcaster ? playerCenterLeft : arrivalCenterLeft, bottom: bodyBottom }}
               enemy={{ left: enemyCenterLeft, bottom: FIGHTERS_BOTTOM + enemySize * 0.45 }}
-              dash={!isWitch}
-              magic={isWitch}
+              dash={!isSpellcaster}
+              magic={isSpellcaster}
             />
           )}
 
@@ -1107,9 +1158,10 @@ function PlayerFighter({
 }) {
   const isAttacking = animation === "attack" || animation === "critical";
   // Spellcasters fire from where they stand: a small kick back per cast, never a lunge.
-  const caster = outfit === "witchGini";
-  // Same for 카우보이기니's revolver: it shoots from where it stands, crits included.
-  const ranged = caster || outfit === "cowboyGini";
+  const caster = outfit === "witchGini" || outfit === "sageGini";
+  // Same for 카우보이기니's revolver and 궁수기니's bow: both shoot from where they stand,
+  // crits included.
+  const ranged = caster || outfit === "cowboyGini" || outfit === "archerGini";
   const shake = useSharedValue(0);
   const lunge = useSharedValue(0);
   const teleport = useSharedValue(0);
