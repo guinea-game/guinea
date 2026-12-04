@@ -2,6 +2,17 @@
 // This file is the one place that enumerates every sprite strip and small icon.
 import type { Outfit } from "./types";
 
+// 그냥기니's companion skill (각성): a temporary alternate skin, not a new Outfit — its
+// own equip/shard/passive data all still key off "plainGini" as normal. CharacterSprite swaps
+// to this set instead of spriteSheets.guinea.plainGini while the skill's window is running
+// (useGameState's companionPlainTransformed).
+export const plainGiniAwakenSprites = {
+  idle: require("../assets/sprites/plain-gini-awaken-idle-strip.webp"),
+  attack: require("../assets/sprites/plain-gini-awaken-attack-strip.webp"),
+  critical: require("../assets/sprites/plain-gini-awaken-critical-strip.webp"),
+  win: require("../assets/sprites/plain-gini-awaken-win-strip.webp"),
+};
+
 export const spriteSheets = {
   guinea: {
     default: {
@@ -1767,13 +1778,13 @@ export const companionSkillImages: Record<Outfit, number> = {
   // Its "skill" does nothing (companionSkills.ts) — reuses 모험기니's card rather than
   // drawing a new icon for an ability that has no actual effect to illustrate.
   transparentGini: require("../assets/companions/skill-default.webp"),
-  // 기니상자 전용 동료들 — 능력 없음(전용 스킬도 추후 작업), 아이콘은 일단 재사용.
-  nurseGini: require("../assets/companions/skill-default.webp"),
-  archerGini: require("../assets/companions/skill-default.webp"),
-  detectiveGini: require("../assets/companions/skill-default.webp"),
-  plainGini: require("../assets/companions/skill-default.webp"),
-  knightGini: require("../assets/companions/skill-default.webp"),
-  sageGini: require("../assets/companions/skill-default.webp"),
+  // 기니상자 전용 동료 6종 — 전용 패시브/액티브 스킬(buffs.ts/companionSkills.ts)과 전용 아이콘 둘 다 있음.
+  nurseGini: require("../assets/companions/skill-nurse.webp"),
+  archerGini: require("../assets/companions/skill-archer.webp"),
+  detectiveGini: require("../assets/companions/skill-detective.webp"),
+  plainGini: require("../assets/companions/skill-plain.webp"),
+  knightGini: require("../assets/companions/skill-knight.webp"),
+  sageGini: require("../assets/companions/skill-sage.webp"),
 };
 
 // Wood frame sheet (frames-wood/, cut in reading order: row-column). Row 1 plain wood (wide,

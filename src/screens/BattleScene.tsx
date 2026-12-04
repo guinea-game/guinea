@@ -23,7 +23,7 @@ import { formatGameNumber } from "../state/gameMath";
 import { LevelUpBurst } from "../components/LevelUpBurst";
 import { ProgressBar } from "../components/ProgressBar";
 import { SKILL_SLOT_HEIGHT } from "../components/SkillSlot";
-import { EXECUTE_TIMING, ExecuteEffect } from "../components/ExecuteEffect";
+import { EXECUTE_TIMING, ExecuteEffect, SmokePuff } from "../components/ExecuteEffect";
 import { BeamEffect } from "../components/BeamEffect";
 import { BossReviveEffect, BossSkillCastEffect } from "../components/BossSkillEffect";
 import type { BossSkill } from "../state/bossSkills";
@@ -342,6 +342,7 @@ export function BattleScene({
   stageKills,
   onOpenMap,
   outfit,
+  transformed = false,
   playerName,
   manualEnabled,
   autoBattle = true,
@@ -428,6 +429,9 @@ export function BattleScene({
   stageKills: number;
   onOpenMap: () => void;
   outfit: Outfit;
+  // 그냥기니's 각성 window (useGameState's companionPlainTransformed) — swaps the
+  // player sprite to plainGiniAwakenSprites for as long as it runs. No-op for every other outfit.
+  transformed?: boolean;
   // state/buffs.ts's getOutfitName(outfit, state) — egenGini shows "꽃잎기니" or "구미호기니"
   // depending on whether her own stage's boss has been beaten yet.
   playerName: string;
@@ -620,6 +624,19 @@ export function BattleScene({
     return () => clearTimeout(add);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, isArcher]);
+
+  // 그냥기니의 각성: a smoke puff right when the `transformed` prop flips either way
+  // (cast, and again when the window runs out), covering the sprite swap both times.
+  const wasTransformedRef = useRef(transformed);
+  const [transformStartId, setTransformStartId] = useState(0);
+  const [transformEndId, setTransformEndId] = useState(0);
+  useEffect(() => {
+    if (wasTransformedRef.current === transformed) return;
+    wasTransformedRef.current = transformed;
+    // Deferred out of the effect body (react-hooks/set-state-in-effect).
+    const bump = setTimeout(() => (transformed ? setTransformStartId((value) => value + 1) : setTransformEndId((value) => value + 1)), 0);
+    return () => clearTimeout(bump);
+  }, [transformed]);
 
   const enemyAnimation: EnemyAnimation =
     phase === "hit" ? "hit" : phase === "defeated" && !skipped ? "die" : "idle";
@@ -836,6 +853,7 @@ export function BattleScene({
             <PlayerFighter
               animation={playerAnimation}
               outfit={outfit}
+              transformed={transformed}
               playerName={playerName}
               boss={boss}
               executeId={executeId}
@@ -969,6 +987,8 @@ export function BattleScene({
                 to={{ left: enemyCenterLeft, bottom: FIGHTERS_BOTTOM + enemySize * 0.45 }}
               />
             ))}
+          {transformStartId > 0 && <SmokePuff key={`transform-start-${transformStartId}`} at={{ left: playerCenterLeft, bottom: bodyBottom }} delay={0} />}
+          {transformEndId > 0 && <SmokePuff key={`transform-end-${transformEndId}`} at={{ left: playerCenterLeft, bottom: bodyBottom }} delay={0} />}
           {steal.id > 0 && <StealCastEffect key={`steal-${steal.id}`} at={{ left: playerCenterLeft, bottom: bodyBottom }} />}
           {focus.id > 0 && <FocusCastEffect key={`focus-${focus.id}`} at={{ left: playerCenterLeft, bottom: bodyBottom }} />}
           {barrage.id > 0 && <BarrageCastEffect key={`barrage-${barrage.id}`} at={{ left: playerCenterLeft, bottom: bodyBottom }} />}
@@ -1127,6 +1147,7 @@ function BulletTracer({ length }: { length: number }) {
 function PlayerFighter({
   animation,
   outfit,
+  transformed = false,
   playerName,
   boss,
   executeId,
@@ -1142,6 +1163,7 @@ function PlayerFighter({
   animation: PlayerAnimation;
   playerName: string;
   outfit: Outfit;
+  transformed?: boolean;
   boss: boolean;
   executeId: number;
   beamId: number;
@@ -1276,6 +1298,7 @@ function PlayerFighter({
       <View>
         <CharacterSprite
           outfit={outfit}
+          transformed={transformed}
           animation={animation}
           repeat={reloadLeftMs > 0 && animation === "win" ? Math.max(1, Math.round(reloadInfo.totalMs / 480)) : animation === "win" && boss ? 3 : 1}
           restartKey={skillPoseKey ? `${outfit}-${skillPoseKey}` : gunslinger && isAttacking ? `${outfit}-${animation}-${shotId}` : `${outfit}-${animation}`}

@@ -6,10 +6,11 @@ import type { Outfit } from "../types";
 // player something to tap during a fight instead of just watching auto-battle. Sized so
 // mashing it nonstop adds roughly +10~20% effective damage, not a build-defining choice.
 export const COMPANION_SKILL_COOLDOWN_MS = 10_000;
-// How long a buff-style companion skill's window lasts (default/테토/셰프/카우보이 use it; every
-// other companion's own skill is instant instead — see useAutoBattle's strikeIaido/
-// strikeArcaneBurst/strikeUppercut/strikeKnightBash, flagAmbush/armGuaranteedCrit/armExtraHit,
-// reduceSkillCooldown, and useGameState's explorer gold-x2 ref/detective sure-drop ref).
+// How long a buff-style companion skill's window lasts (default/테토/셰프/카우보이 use it; 그냥
+// has its own much longer cooldown/window instead, COMPANION_PLAIN_TRANSFORM_*; every other
+// companion's own skill is instant — see useAutoBattle's strikeIaido/strikeArcaneBurst/
+// strikeUppercut/strikeKnightBash, flagAmbush/armGuaranteedCrit, reduceSkillCooldown, and
+// useGameState's explorer gold-x2 ref/detective sure-drop ref).
 export const COMPANION_SKILL_WINDOW_MS = 3_000;
 
 // 사무라이기니 거합: one immediate cut, never a crit (same rule as its passive first-strike).
@@ -35,6 +36,13 @@ export const COMPANION_KNIGHT_STRIKE_MULTIPLIER = 5;
 // 간호사기니 응급처치: instantly pushes every still-running food buff's expiry out by this much
 // (on top of — not instead of — her passive's own +1s per landed hit, NURSE_FOOD_EXTEND_MS).
 export const COMPANION_NURSE_ACTIVE_FOOD_EXTEND_MS = 3_000;
+// 그냥기니 각성: its own cooldown/window, way longer than every other companion skill's
+// shared 10s/3s (COMPANION_SKILL_COOLDOWN_MS/COMPANION_SKILL_WINDOW_MS) — see useGameState's
+// castCompanionSkill, which special-cases this outfit for both numbers. While it's running,
+// attack and attack speed are both +200% (×3 total, companionPlainTransformed in useGameState).
+export const COMPANION_PLAIN_TRANSFORM_COOLDOWN_MS = 60_000;
+export const COMPANION_PLAIN_TRANSFORM_WINDOW_MS = 20_000;
+export const COMPANION_PLAIN_TRANSFORM_BONUS_PERCENT = 200;
 
 export const COMPANION_SKILL_NAMES: Record<Outfit, string> = {
   default: "든든한 한 끼",
@@ -51,7 +59,7 @@ export const COMPANION_SKILL_NAMES: Record<Outfit, string> = {
   nurseGini: "응급처치",
   archerGini: "조준 사격",
   detectiveGini: "탐문",
-  plainGini: "그냥 있기",
+  plainGini: "각성",
   knightGini: "방패 강타",
   sageGini: "주문 영창",
 };
@@ -73,7 +81,7 @@ export const COMPANION_SKILL_CALLOUT_COLOR: Record<Outfit, { color: string; stro
   nurseGini: { color: "#ffd9e6", strokeColor: "#5a1a30" },
   archerGini: { color: "#d8f0a0", strokeColor: "#2a4a0a" },
   detectiveGini: { color: "#e0c090", strokeColor: "#4a3010" },
-  plainGini: { color: "#fff3d6", strokeColor: "#6b5a30" },
+  plainGini: { color: "#ffd84a", strokeColor: "#6b4a00" },
   knightGini: { color: "#dce4f0", strokeColor: "#2a3a5a" },
   sageGini: { color: "#f3d9d9", strokeColor: "#5a1a1a" },
 };
@@ -94,7 +102,7 @@ export const COMPANION_SKILL_SUMMARIES: Record<Outfit, string> = {
   nurseGini: `음식 버프 남은 시간 즉시 +${COMPANION_NURSE_ACTIVE_FOOD_EXTEND_MS / 1000}초`,
   archerGini: "다음 공격 무조건 치명타",
   detectiveGini: "지금 처치하는 적의 재료 드롭 확정",
-  plainGini: "다음 공격에 1타 추가",
+  plainGini: `${COMPANION_PLAIN_TRANSFORM_WINDOW_MS / 1000}초간 각성, 공격력·공격 속도 +${COMPANION_PLAIN_TRANSFORM_BONUS_PERCENT}%`,
   knightGini: `즉시 강타 1회, 평타의 ${COMPANION_KNIGHT_STRIKE_MULTIPLIER}배 피해`,
   sageGini: "즉시 마법 공격 1회, 치명타로 적용",
 };

@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { SpriteStrip } from "./SpriteStrip";
-import { spriteSheets, FRAME_SIZE } from "../assets";
+import { spriteSheets, plainGiniAwakenSprites, FRAME_SIZE } from "../assets";
 import type { Outfit, PlayerAnimation } from "../types";
 
 // Ported verbatim from index.css .guinea-sprite.* animation-duration values. Shared by
@@ -25,6 +25,24 @@ const CHEF_SCALE = { idle: CHEF_FIT, attack: CHEF_FIT, critical: CHEF_FIT, win: 
 // 다른 동료들 비율에 맞춰 키워준다.
 const PLAIN_FIT = 1.35;
 const PLAIN_SCALE = { idle: PLAIN_FIT, attack: PLAIN_FIT, critical: PLAIN_FIT, win: PLAIN_FIT };
+// 각성(companionSkills.ts): the body itself measures almost the same as the untransformed
+// reference sheet (≈83px vs ≈91px wide at the same 160px frame), but the spiky hair reaches
+// almost to the top of the frame (bounding box ≈157px tall vs ≈85px) — reusing PLAIN_FIT
+// as-is made the whole character loom nearly twice as tall. Scaled down so the
+// hair-included silhouette comes out at roughly ×1.3 the normal pose's height instead
+// (still reads as a dramatic power-up, not a jarring size jump) while the body itself stays
+// close to its usual size.
+const PLAIN_AWAKEN_FIT = 0.95;
+// Each animation's awakened row sits noticeably lower in its own 160px frame than the
+// matching untransformed plainGini row (measured bottommost opaque pixel, both sheets,
+// frame 0): idle 131→158, attack 125→158, critical 121→157, win 124→158. offsetY (source
+// frame px) pulls each back up by that difference so the feet don't jump when toggled.
+const PLAIN_AWAKEN_CONFIG: Record<PlayerAnimation, { frameCount: number; frameSize: number; scale: number; offsetY?: number }> = {
+  idle: { frameCount: 4, frameSize: FRAME_SIZE, scale: PLAIN_AWAKEN_FIT, offsetY: -27 },
+  attack: { frameCount: 4, frameSize: FRAME_SIZE, scale: PLAIN_AWAKEN_FIT, offsetY: -33 },
+  critical: { frameCount: 4, frameSize: FRAME_SIZE, scale: PLAIN_AWAKEN_FIT, offsetY: -36 },
+  win: { frameCount: 4, frameSize: FRAME_SIZE, scale: PLAIN_AWAKEN_FIT, offsetY: -34 },
+};
 // 간호사/기사/현자기니도 같은 이유로 체감상 작아서(각각 다른 레퍼런스지만 셋 다 다른 동료 대비
 // 왜소함) 하나씩 키워준다 — 수치는 디자인 캐릭터(궁수/탐정 등)와 눈대중으로 맞춘 값.
 const NURSE_FIT = 1.2;
@@ -193,6 +211,7 @@ export function CharacterSprite({
   still,
   shiftX = 0,
   shiftY = 0,
+  transformed = false,
 }: {
   outfit: Outfit;
   animation: PlayerAnimation;
@@ -208,9 +227,13 @@ export function CharacterSprite({
   // Extra nudge in final px (after scaling), e.g. to centre a fitted drawing in its box.
   shiftX?: number;
   shiftY?: number;
+  // 그냥기니's 각성 window (useGameState's companionPlainTransformed) — swaps to
+  // plainGiniAwakenSprites instead of this outfit's normal strip. No-op for every other outfit.
+  transformed?: boolean;
 }) {
-  const source = spriteSheets.guinea[outfit][animation];
-  const config = CONFIG[outfit][animation];
+  const awakened = transformed && outfit === "plainGini";
+  const source = awakened ? plainGiniAwakenSprites[animation] : spriteSheets.guinea[outfit][animation];
+  const config = awakened ? PLAIN_AWAKEN_CONFIG[animation] : CONFIG[outfit][animation];
   // Converts a crop-correction offset expressed in source frame px (FRAME_SIZE=160) into
   // this instance's actual render px.
   const offsetYPx = (config.offsetY ?? 0) * (size / FRAME_SIZE);

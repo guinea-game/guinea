@@ -35,6 +35,9 @@ import {
   COMPANION_CHEF_DROP_DOUBLE_BONUS,
   COMPANION_FOOD_BOOST_MULTIPLIER,
   COMPANION_NURSE_ACTIVE_FOOD_EXTEND_MS,
+  COMPANION_PLAIN_TRANSFORM_BONUS_PERCENT,
+  COMPANION_PLAIN_TRANSFORM_COOLDOWN_MS,
+  COMPANION_PLAIN_TRANSFORM_WINDOW_MS,
   COMPANION_REDUCE_COOLDOWN_MS,
   COMPANION_SKILL_COOLDOWN_MS,
   COMPANION_SKILL_WINDOW_MS,
@@ -266,6 +269,9 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   const companionChefDropBoost = state.equippedOutfit === "chefGini" && companionSkillWindowActive ? COMPANION_CHEF_DROP_DOUBLE_BONUS : 0;
   const companionTetoNoMiss = state.equippedOutfit === "tetoGini" && companionSkillWindowActive;
   const companionCowboyNoReload = state.equippedOutfit === "cowboyGini" && companionSkillWindowActive;
+  // 그냥기니의 각성: own cooldown/window (COMPANION_PLAIN_TRANSFORM_*), not the shared
+  // 10s/3s every other companion skill uses — see castCompanionSkill below.
+  const companionPlainTransformed = state.equippedOutfit === "plainGini" && companionSkillWindowActive;
 
   const buffSlots = state.buffSlots ?? emptyBuffSlots();
   const outfitStats = getOutfitStats(state.equippedOutfit, getCompanionLevel(state, state.equippedOutfit));
@@ -293,7 +299,8 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     attack:
       foodBuffs.attack * companionFoodBoost +
       (outfitBuff?.attack ?? 0) +
-      (bossBuffRemainingMs > 0 ? BOSS_AD_BUFF_ATTACK_PERCENT : 0),
+      (bossBuffRemainingMs > 0 ? BOSS_AD_BUFF_ATTACK_PERCENT : 0) +
+      (companionPlainTransformed ? COMPANION_PLAIN_TRANSFORM_BONUS_PERCENT : 0),
     // The chef's companion skill (불맛) adds a flat window bonus on top, same as food would.
     criticalChance: foodBuffs.criticalChance * companionFoodBoost + (outfitBuff?.criticalChance ?? 0) + companionChefCritBonus,
     criticalDamage: foodBuffs.criticalDamage * companionFoodBoost + (outfitBuff?.criticalDamage ?? 0),
@@ -313,7 +320,8 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     speedMultiplier *
     (1 + (foodBuffs.attackSpeed * companionFoodBoost) / 100) *
     (1 + (outfitBuff.attackSpeed ?? 0) / 100) *
-    (1 + (state.attackSpeed ?? 0) / 100);
+    (1 + (state.attackSpeed ?? 0) / 100) *
+    (1 + (companionPlainTransformed ? COMPANION_PLAIN_TRANSFORM_BONUS_PERCENT : 0) / 100);
   const watchAdForSpeedBoost = () => {
     if (speedBoostRemainingMs > 0) return;
     const startedAt = Date.now();
@@ -1148,7 +1156,8 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   const castCompanionSkill = useCallback(() => {
     if (!canCastCompanionSkill(Date.now())) return;
     const castAt = Date.now();
-    setCompanionSkillReadyAt(castAt + COMPANION_SKILL_COOLDOWN_MS);
+    const cooldownMs = state.equippedOutfit === "plainGini" ? COMPANION_PLAIN_TRANSFORM_COOLDOWN_MS : COMPANION_SKILL_COOLDOWN_MS;
+    setCompanionSkillReadyAt(castAt + cooldownMs);
     // Bumped on every cast regardless of outfit — the battle scene shows a SkillCallout
     // banner off this, same as every equipped active skill already does.
     setCompanionSkillCastId((value) => value + 1);
@@ -1193,7 +1202,9 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         detectiveSureDropRef.current = true;
         break;
       case "plainGini":
-        battle.armExtraHit();
+        // 각성: own window length (COMPANION_PLAIN_TRANSFORM_WINDOW_MS), the
+        // cooldown override above already gave it its own 1분 readyAt too.
+        setCompanionSkillActiveUntil(castAt + COMPANION_PLAIN_TRANSFORM_WINDOW_MS);
         break;
       case "knightGini":
         battle.strikeKnightBash();
@@ -1962,6 +1973,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     companionSkillReadyAt,
     companionSkillActiveUntil,
     companionSkillCastId,
+    companionPlainTransformed,
     canCastCompanionSkill,
     castCompanionSkill,
     bossSkillCastId,

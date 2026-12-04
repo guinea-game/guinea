@@ -284,7 +284,8 @@ export function useAutoBattle({
   // Two general one-shot flags consumed by whichever swing comes next, auto or manual tap,
   // whichever fires first: 암살기니's companion skill (암습) sets both at once (forces a crit,
   // bypassing even missChance, and adds one extra strike); 궁수기니's 조준 사격 sets only the
-  // crit one, 그냥기니's 그냥 있기 only the extra strike (see armGuaranteedCrit/armExtraHit).
+  // crit one (armGuaranteedCrit) — nothing currently sets just the extra-strike half alone,
+  // but rollStrikes still honors ambushExtraRef if something does.
   const ambushCritRef = useRef(false);
   const ambushExtraRef = useRef(false);
 
