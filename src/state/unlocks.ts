@@ -14,7 +14,7 @@ export const OUTFIT_UNLOCK_STAGE: Record<Outfit, number> = {
   // Never reached by stage — bought with gems (OUTFIT_GEM_PRICE) or granted at loop 2/3 (OUTFIT_LOOP_GRANT).
   boxerGini: Infinity,
   witchGini: 36, // 기니 대도시(35스테이지) 보스 첫 처치 보상
-  cowboyGini: Infinity,
+  cowboyGini: Infinity, // 보석으로도 구매 가능 (OUTFIT_GEM_PRICE), 3회차 클리어 시 무료 (OUTFIT_LOOP_GRANT)
   // Never reached by stage either — only found in 기니상자 (BOX_RESCUE_OUTFITS below).
   transparentGini: Infinity,
   nurseGini: Infinity,
@@ -26,9 +26,19 @@ export const OUTFIT_UNLOCK_STAGE: Record<Outfit, number> = {
 };
 
 // Companions bought with gems instead of joining at a stage (checked before
-// OUTFIT_UNLOCK_STAGE in isOutfitUnlocked below).
+// OUTFIT_UNLOCK_STAGE in isOutfitUnlocked below). The 기니상자 pool (BOX_RESCUE_OUTFITS, below)
+// is all the same flat price — buying one this way marks it owned the same as a lucky pull
+// does, so the box's own random draw (useGameState's openLoopBox) stops offering it too.
 export const OUTFIT_GEM_PRICE: Partial<Record<Outfit, number>> = {
   boxerGini: 2000,
+  cowboyGini: 2500,
+  transparentGini: 3000,
+  nurseGini: 3000,
+  archerGini: 3000,
+  detectiveGini: 3000,
+  plainGini: 3000,
+  knightGini: 3000,
+  sageGini: 3000,
 };
 
 // Companions granted outright, for free, the moment loopsCompleted reaches this value (a
@@ -54,9 +64,9 @@ export const BOX_RESCUE_OUTFITS: Outfit[] = ["transparentGini", "nurseGini", "ar
 export const OUTFIT_EARLY_UNLOCK_GEMS = 1000;
 
 // What it costs in gems to unlock this companion right now: its own price for gem-only ones
-// (OUTFIT_GEM_PRICE), the early-unlock price for stage ones, nothing for the starter, a
-// loop-granted one without its own gem price, or a 기니상자-only one (BOX_RESCUE_OUTFITS) —
-// none of those can be bought at all, early or otherwise.
+// (OUTFIT_GEM_PRICE — this also covers every 기니상자 companion, BOX_RESCUE_OUTFITS, all at the
+// same flat price), the early-unlock price for stage ones, nothing for the starter, or nothing
+// for a loop-granted one without its own gem price (can't be bought at all, only waited for).
 export function getOutfitGemPrice(outfit: Outfit): number | undefined {
   if (outfit === "default") return undefined;
   if (outfit in OUTFIT_GEM_PRICE) return OUTFIT_GEM_PRICE[outfit];

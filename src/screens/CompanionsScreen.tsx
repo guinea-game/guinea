@@ -34,7 +34,7 @@ import { tutorialRef } from "../components/tutorialTargets";
 import { gridSpriteFit } from "../components/companionGridFit";
 import { StrokedText } from "../components/StrokedText";
 import { LockBadge } from "../components/LockBadge";
-import { getOutfitGemPrice, isOutfitUnlocked, OUTFIT_GEM_PRICE, OUTFIT_UNLOCK_STAGE } from "../state/unlocks";
+import { BOX_RESCUE_OUTFITS, getOutfitGemPrice, isOutfitUnlocked, OUTFIT_GEM_PRICE, OUTFIT_LOOP_GRANT, OUTFIT_UNLOCK_STAGE } from "../state/unlocks";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { COMPANION_MAX_LEVEL, COMPANION_SHARD_STAGE, getCompanionLevel, getCompanionShards, getShardCost } from "../state/progression";
 import { getCompanionLevelCap } from "../state/lab";
@@ -697,7 +697,10 @@ export function CompanionsScreen({
           const gemPrice = getOutfitGemPrice(item.outfit);
           const locked = !equipped && !isOutfitUnlocked(item.outfit, highestStageNumber, purchasedOutfits);
           const affordable = gemPrice !== undefined && gems >= gemPrice;
-          const canTap = !equipped && (!locked || (gemPrice !== undefined && affordable));
+          // A locked tile is always tappable when it has a gem price, even unaffordable —
+          // otherwise tapping just does nothing with no feedback at all. The confirm dialog
+          // explains the price either way, and greys out its own button when short on gems.
+          const canTap = !equipped && (!locked || gemPrice !== undefined);
           return (
             <Pressable
               key={item.outfit}
@@ -762,28 +765,32 @@ export function CompanionsScreen({
       {buying && (() => {
         const price = getOutfitGemPrice(buying) ?? 0;
         const gemOnly = buying in OUTFIT_GEM_PRICE;
+        const affordable = gems >= price;
+        // Every way to get this companion besides spending gems right now, so the dialog never
+        // leaves gems looking like the only option — a loop-grant one (복서/카우보이기니) also
+        // joins free on clearing its loop, a 기니상자 one can turn up free from the box, and a
+        // plain stage one unlocks free just by reaching its stage.
+        const loopGrantAt = OUTFIT_LOOP_GRANT[buying];
+        const fromBox = BOX_RESCUE_OUTFITS.includes(buying);
+        const altRoute = loopGrantAt
+          ? t(`${loopGrantAt}회차를 클리어하면 무료로 합류해요.`, `Also joins free on clearing loop ${loopGrantAt}.`)
+          : fromBox
+            ? t("4회차부터는 기니상자에서 무작위로 나올 수도 있어요 (상점 탭).", "Can also turn up free from the Gini Box from loop 4 on (Shop tab).")
+            : !gemOnly
+              ? t(`${OUTFIT_UNLOCK_STAGE[buying]}스테이지에 도착하면 무료로 합류해요.`, `Joins free on reaching stage ${OUTFIT_UNLOCK_STAGE[buying]}.`)
+              : null;
+        const askLine = affordable
+          ? t(`보석 ${price}개로 이 동료를 데려올까요?`, `Bring this companion along for ${price} gems?`)
+          : t(`보석이 ${price - gems}개 모자라요. 상점에서 보석을 모아 올까요?`, `You're ${price - gems} gems short. Head to the shop to get more?`);
         return (
           <ConfirmModal
             // Still locked, so the name stays hidden here too.
             title={t("??? 데려오기", "Bring Along ???")}
-            message={
-              gemOnly
-                ? t(
-                    `보석 ${price}개로 이 동료를 데려올까요?`,
-                    `Bring this companion along for ${price} gems?`,
-                    `宝石${price}個でこの仲間を連れていきますか？`,
-                    `花费${price}颗宝石带上这位同伴吗？`,
-                  )
-                : t(
-                    `보석 ${price}개로 이 동료를 지금 바로 데려올까요? (${OUTFIT_UNLOCK_STAGE[buying]}스테이지에 도착하면 무료로 합류해요)`,
-                    `Bring this companion along right now for ${price} gems? (It joins free on reaching stage ${OUTFIT_UNLOCK_STAGE[buying]})`,
-                    `宝石${price}個で今すぐこの仲間を連れていきますか？（ステージ${OUTFIT_UNLOCK_STAGE[buying]}に到達すると無料で加入します）`,
-                    `花费${price}颗宝石现在就带上这位同伴吗？（抵达第${OUTFIT_UNLOCK_STAGE[buying]}关后可免费加入）`,
-                  )
-            }
-            confirmLabel={t(`보석 ${price}개 쓰기`, `Spend ${price} Gems`, `宝石${price}個を使う`, `花费${price}颗宝石`)}
+            message={altRoute ? `${askLine}\n${altRoute}` : askLine}
+            confirmLabel={affordable ? t(`보석 ${price}개 쓰기`, `Spend ${price} Gems`) : t("상점으로", "Go to Shop")}
             onConfirm={() => {
-              onPurchase(buying);
+              if (affordable) onPurchase(buying);
+              else onOpenShop();
               setBuying(null);
             }}
             onCancel={() => setBuying(null)}

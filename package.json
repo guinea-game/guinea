@@ -10,6 +10,7 @@
     "expo-build-properties": "~57.0.24",
     "expo-font": "~57.0.4",
     "expo-haptics": "~57.0.3",
+    "expo-iap": "6.7.2",
     "expo-keep-awake": "~57.0.2",
     "expo-linear-gradient": "~57.0.2",
     "expo-splash-screen": "~57.0.11",

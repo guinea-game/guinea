@@ -111,6 +111,7 @@
     "plugins": [
       "./plugins/withLevelPlayTopViewController",
       "./plugins/withOptionalPortraitFeature",
+      "expo-iap",
       [
         "expo-font",
         {

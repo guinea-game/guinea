@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Image, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { Image, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { Text } from "../components/GameText";
 import { APP_MAX_WIDTH, colors, fonts } from "../theme";
 import { AdBadge } from "../components/AdBadge";
@@ -10,48 +10,49 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ResourceBar } from "../components/ResourceBar";
 import { GameButton } from "../components/GameButton";
 import { RewardedAdModal } from "../components/RewardedAdModal";
-import { creamSlices, currencyImages, goldKit, merchantImages } from "../assets";
+import { creamSlices, currencyImages, goldKit, merchantImages, uiImages } from "../assets";
 import { NineSlice, Panel } from "../components/NineSlice";
 import { ShopHero, useShopTalk } from "../components/ShopScene";
+import { IconCaption } from "../components/IconCaption";
+import { GiniBoxModal } from "../components/GiniBoxModal";
 import { formatGameNumber } from "../state/gameMath";
-import { AD_GEMS_REWARD, SHOP_ADS_PER_DAY, type UseGameState } from "../state/useGameState";
+import { AD_GEMS_REWARD, GEM_BOX_PRICE, GOLD_PACK_GEM_COST, SHOP_ADS_PER_DAY, type UseGameState } from "../state/useGameState";
+import { BOX_RESCUE_OUTFITS } from "../state/unlocks";
+import { getGemPacks, initIap, purchaseGemPack, subscribeGemPacks, type GemPackInfo } from "../iap";
+import type { GemPackSku } from "../state/iapCatalog";
 import { t } from "../i18n";
 
 type AdKind = "gems" | "gold";
 type PackKind = "gem" | "gold";
-type Pack = { tier: number; name: string; amount: string };
+// Gem packs are real purchases (`sku` ties them to a store product, see src/iap). Gold packs
+// are bought with gems instead — `gemCost` is their flat price; the gold they actually pay is
+// computed live (see goldPackAmount), scaled to the current stage, not stored here.
+type Pack = { tier: number; name: string; amount?: string; sku?: GemPackSku; gemCost?: number };
 
-// What the store will sell once payments open. Shown now so the shop isn't empty, but every
-// one is locked behind the "추후 오픈" notice — nothing here can be bought yet. Module-level
-// consts stay Korean; the EN tables below are read via t(ko, en) at render time so the
-// language toggle stays reactive.
+// Module-level consts stay Korean; the EN tables below are read via t(ko, en) at render time
+// so the language toggle stays reactive.
 const PACKS: Record<PackKind, Pack[]> = {
   gem: [
-    { tier: 2, name: "보석 한 줌", amount: "보석 300" },
-    { tier: 3, name: "보석 주머니", amount: "보석 1,000" },
-    { tier: 4, name: "보석 상자", amount: "보석 3,000" },
-    { tier: 5, name: "보석 수레", amount: "보석 10,000" },
+    { tier: 2, name: "보석 한 줌", amount: "보석 300", sku: "gems_300" },
+    { tier: 3, name: "보석 주머니", amount: "보석 1,000", sku: "gems_1000" },
+    { tier: 4, name: "보석 상자", amount: "보석 3,000", sku: "gems_3000" },
+    { tier: 5, name: "보석 수레", amount: "보석 10,000", sku: "gems_10000" },
   ],
   gold: [
-    { tier: 2, name: "골드 한 줌", amount: "몹 500마리분" },
-    { tier: 3, name: "골드 주머니", amount: "몹 2,000마리분" },
-    { tier: 4, name: "골드 자루", amount: "몹 6,000마리분" },
-    { tier: 5, name: "골드 수레", amount: "몹 20,000마리분" },
+    { tier: 2, name: "골드 한 줌", gemCost: GOLD_PACK_GEM_COST[0] },
+    { tier: 3, name: "골드 주머니", gemCost: GOLD_PACK_GEM_COST[1] },
+    { tier: 4, name: "골드 자루", gemCost: GOLD_PACK_GEM_COST[2] },
+    { tier: 5, name: "골드 수레", gemCost: GOLD_PACK_GEM_COST[3] },
   ],
 };
-const PACKS_EN: Record<PackKind, { name: string; amount: string }[]> = {
+const PACKS_EN: Record<PackKind, { name: string; amount?: string }[]> = {
   gem: [
     { name: "A Handful of Gems", amount: "300 Gems" },
     { name: "A Pouch of Gems", amount: "1,000 Gems" },
     { name: "A Box of Gems", amount: "3,000 Gems" },
     { name: "A Cart of Gems", amount: "10,000 Gems" },
   ],
-  gold: [
-    { name: "A Handful of Gold", amount: "Worth 500 Mobs" },
-    { name: "A Pouch of Gold", amount: "Worth 2,000 Mobs" },
-    { name: "A Sack of Gold", amount: "Worth 6,000 Mobs" },
-    { name: "A Cart of Gold", amount: "Worth 20,000 Mobs" },
-  ],
+  gold: [{ name: "A Handful of Gold" }, { name: "A Pouch of Gold" }, { name: "A Sack of Gold" }, { name: "A Cart of Gold" }],
 };
 
 const TABS: { id: PackKind; label: string }[] = [
@@ -64,12 +65,12 @@ const GREETING = { pose: merchantImages.wave, line: "어서 와요! 광고 한 �
 const GREETING_EN = "Welcome! Watch one ad and today's share is yours for free.";
 // The merchant holds up whatever the open tab sells.
 const TAB_TALK: Record<PackKind, { pose: number; line: string }> = {
-  gem: { pose: merchantImages.gem, line: "반짝반짝 보석은 결제가 열리면 팔게요. 조금만 기다려 줘요!" },
-  gold: { pose: merchantImages.gold, line: "묵직한 골드도 결제가 열리면 바로 내놓을게요!" },
+  gem: { pose: merchantImages.gem, line: "반짝반짝 보석, 마음에 드는 걸로 골라봐요!" },
+  gold: { pose: merchantImages.gold, line: "묵직한 골드, 보석으로 바꿔가요!" },
 };
 const TAB_TALK_EN: Record<PackKind, string> = {
-  gem: "I'll sell these sparkly gems once payments open. Just hang tight a bit longer!",
-  gold: "I'll put out the heavy gold too, the moment payments open!",
+  gem: "Sparkly gems — pick the one you like!",
+  gold: "Heavy gold — trade your gems for it!",
 };
 
 // A titled section: one big cream panel (diamonds on its corners) with the title as its first
@@ -116,9 +117,40 @@ export function ShopScreen({ game }: { game: UseGameState }) {
       : t(`골드 ${formatGameNumber(game.adGoldReward)}`, `${formatGameNumber(game.adGoldReward)} Gold`);
   const icons = tab === "gem" ? currencyImages.gem : currencyImages.gold;
 
+  // Real-money gem packages: connect once, keep their store prices live, and track which one
+  // (if any) is mid-purchase so its button can't be double-tapped. Gems themselves are credited
+  // by useGameState's own delivery subscription, not from here.
+  const [gemProducts, setGemProducts] = useState<GemPackInfo[]>(getGemPacks());
+  const [purchasing, setPurchasing] = useState<GemPackSku | null>(null);
+  useEffect(() => {
+    initIap();
+    return subscribeGemPacks(() => setGemProducts(getGemPacks()));
+  }, []);
+  const buyGemPack = async (sku: GemPackSku) => {
+    if (purchasing) return;
+    setPurchasing(sku);
+    const result = await purchaseGemPack(sku);
+    setPurchasing(null);
+    if (result === "bought") {
+      say(merchantImages.gem, t("고마워요! 보석을 챙겨 드렸어요.", "Thank you! Your gems are on the way."));
+    } else if (result === "failed") {
+      say(merchantImages.gem, t("구매를 완료하지 못했어요. 잠시 후 다시 시도해 줘요.", "The purchase didn't go through. Please try again in a bit."));
+    }
+  };
+
   const selectTab = (id: PackKind) => {
     setTab(id);
     say(TAB_TALK[id].pose, t(TAB_TALK[id].line, TAB_TALK_EN[id]));
+  };
+
+  // 기니상자: a standalone gem pull for a still-missing BOX_RESCUE_OUTFITS companion, sitting
+  // in the scene next to the merchant — tap it to open a small menu, then useGameState's
+  // buyGemBox hands off to GameScreen's global LoopBoxModal for the actual open/reveal.
+  const [giniBoxMenuOpen, setGiniBoxMenuOpen] = useState(false);
+  const remainingBoxOutfits = BOX_RESCUE_OUTFITS.filter((outfit) => !(game.state.purchasedOutfits ?? []).includes(outfit)).length;
+  const buyGiniBoxWithGems = () => {
+    setGiniBoxMenuOpen(false);
+    game.buyGemBox();
   };
 
   return (
@@ -140,6 +172,15 @@ export function ShopScreen({ game }: { game: UseGameState }) {
         </View>
         <View style={[StyleSheet.absoluteFill, { top: topInset, bottom: SCENE_EXTRA }]} pointerEvents="box-none">
           <ShopHero bare speaker={t("상인 기니", "Merchant Gini")} talk={talk} />
+          <Pressable
+            onPress={() => setGiniBoxMenuOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t("기니상자 열기", "Open the Gini Box")}
+            style={({ pressed }) => [styles.giniBox, pressed && styles.pressed]}
+          >
+            <Image source={uiImages.guineaBox} style={styles.giniBoxIcon} />
+            <IconCaption offset={-8}>{t("기니상자", "Gini Box")}</IconCaption>
+          </Pressable>
         </View>
       </View>
 
@@ -171,9 +212,11 @@ export function ShopScreen({ game }: { game: UseGameState }) {
           })}
         </View>
 
-        {/* Paid packs live in the same big panel; payments aren't open yet. */}
+        {/* Paid packs live in the same big panel; gems cost real money, gold costs gems. */}
         <Text style={[styles.panelTitle, styles.packTitle]}>{t("재화 상품", "Currency Packages")}</Text>
-        <Text style={styles.notice}>{t("결제 시스템은 추후 오픈할 예정이에요.", "Payments will open in a future update.")}</Text>
+        {tab === "gem" && Platform.OS === "web" && (
+          <Text style={styles.notice}>{t("보석 구매는 앱에서 이용할 수 있어요.", "Gem purchases are available in the app.")}</Text>
+        )}
         <View style={styles.tabs}>
           {TABS.map((item) => {
             const active = item.id === tab;
@@ -191,18 +234,57 @@ export function ShopScreen({ game }: { game: UseGameState }) {
           })}
         </View>
         <View style={styles.grid}>
-          {PACKS[tab].map((pack, index) => (
-            <Panel key={pack.tier} slice={creamSlices.cell} scale={0.3} style={styles.pack}>
-              <Image source={icons[pack.tier - 1]} style={styles.packIcon} />
-              <Text style={styles.packName}>{t(pack.name, PACKS_EN[tab][index].name)}</Text>
-              <View style={styles.amountPill}>
-                <Text style={styles.packAmount} numberOfLines={1} adjustsFontSizeToFit>
-                  {t(pack.amount, PACKS_EN[tab][index].amount)}
-                </Text>
-              </View>
-              <GoldButton label={t("추후 오픈", "Coming Soon")} disabled />
-            </Panel>
-          ))}
+          {PACKS[tab].map((pack, index) => {
+            if (tab === "gold") {
+              const cost = pack.gemCost!;
+              const gold = game.goldPackAmount(index);
+              const canAfford = game.state.gems >= cost;
+              return (
+                <Panel key={pack.tier} slice={creamSlices.cell} scale={0.3} style={styles.pack}>
+                  <Image source={icons[pack.tier - 1]} style={styles.packIcon} />
+                  <Text style={styles.packName}>{t(pack.name, PACKS_EN[tab][index].name)}</Text>
+                  <View style={styles.amountPill}>
+                    <Text style={styles.packAmount} numberOfLines={1} adjustsFontSizeToFit>
+                      {t(`골드 ${formatGameNumber(gold)}`, `${formatGameNumber(gold)} Gold`)}
+                    </Text>
+                  </View>
+                  <GoldButton
+                    label={t(`보석 ${cost}개`, `${cost} Gems`)}
+                    disabled={!canAfford}
+                    onPress={() => {
+                      if (game.buyGoldWithGems(index)) say(merchantImages.gold, t("고마워요! 골드 챙겨 드렸어요.", "Thanks! Your gold is ready."));
+                    }}
+                    accessibilityLabel={t(`${pack.name} 구매`, `Buy ${PACKS_EN[tab][index].name}`)}
+                  />
+                </Panel>
+              );
+            }
+            const sku = pack.sku!;
+            const product = gemProducts.find((item) => item.sku === sku);
+            const onWeb = Platform.OS === "web";
+            const label = onWeb
+              ? t("앱에서 구매", "Buy in App")
+              : purchasing === sku
+                ? t("구매 중…", "Buying…")
+                : (product?.priceLabel ?? t("불러오는 중…", "Loading…"));
+            return (
+              <Panel key={pack.tier} slice={creamSlices.cell} scale={0.3} style={styles.pack}>
+                <Image source={icons[pack.tier - 1]} style={styles.packIcon} />
+                <Text style={styles.packName}>{t(pack.name, PACKS_EN[tab][index].name)}</Text>
+                <View style={styles.amountPill}>
+                  <Text style={styles.packAmount} numberOfLines={1} adjustsFontSizeToFit>
+                    {t(pack.amount!, PACKS_EN[tab][index].amount!)}
+                  </Text>
+                </View>
+                <GoldButton
+                  label={label}
+                  disabled={onWeb || !product || purchasing !== null}
+                  onPress={() => buyGemPack(sku)}
+                  accessibilityLabel={t(`${pack.name} 구매`, `Buy ${PACKS_EN[tab][index].name}`)}
+                />
+              </Panel>
+            );
+          })}
         </View>
       </Section>
 
@@ -216,6 +298,17 @@ export function ShopScreen({ game }: { game: UseGameState }) {
             setWatching(null);
           }}
           onCancel={() => setWatching(null)}
+        />
+      )}
+
+      {giniBoxMenuOpen && (
+        <GiniBoxModal
+          gems={game.state.gems}
+          gemPrice={GEM_BOX_PRICE}
+          hasStock={remainingBoxOutfits > 0}
+          remaining={remainingBoxOutfits}
+          onBuyGems={buyGiniBoxWithGems}
+          onClose={() => setGiniBoxMenuOpen(false)}
         />
       )}
     </View>
@@ -236,6 +329,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "800", fontFamily: fonts.bold, color: colors.cream, letterSpacing: -0.5 },
 
   pressed: { transform: [{ scale: 0.96 }] },
+  // Bottom-right of the scene — clear of the keeper (bottom-left) and its speech bubble
+  // (top, see ShopScene's bare-mode layout).
+  giniBox: { position: "absolute", right: 4, bottom: 10, width: 76, alignItems: "center" },
+  giniBoxIcon: { width: 64, height: 64, resizeMode: "contain" },
   panel: { paddingTop: 26, paddingHorizontal: 22, paddingBottom: 24 },
   panelTitle: { alignSelf: "center", marginBottom: 12, fontSize: 17, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
 

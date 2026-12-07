@@ -3,6 +3,8 @@ import { AppState } from "react-native";
 import type { EnemyKind, GameState, Outfit, SkillId, StatKey, UpgradeMode } from "../types";
 import { ATTENDANCE_REWARDS, getAttendance, todayKey } from "./attendance";
 import { subscribeAdShowing } from "../ads";
+import { initIap, subscribeGemDelivery } from "../iap";
+import { GEM_PACK_AMOUNTS } from "./iapCatalog";
 import { LATEST_UPDATE } from "./updates";
 import { GLUTTON_FOOD_MULTIPLIER, INITIAL_SKILL_TIMERS, SKILL_SWAP_LOCK_MS, getSkill } from "./skills";
 import { initialState } from "./initialState";
@@ -77,6 +79,16 @@ const BOSS_AD_BUFF_DURATION_MS = 3 * 60_000; // 3 minutes
 export const AD_GOLD_MOBS = 100;
 // Each of the shop's two ads (gems, gold) can be watched this many times a day.
 export const SHOP_ADS_PER_DAY = 5;
+// The shop's gold packs — bought with gems instead of real money, until that's wired up too.
+// Each pays gold worth this many of the current stage's mobs (same stage-scaled unit as
+// AD_GOLD_MOBS/attendanceGold), at a flat gem price with a mild bulk discount per tier.
+export const GOLD_PACK_MOBS = [500, 2000, 6000, 20000] as const;
+export const GOLD_PACK_GEM_COST = [100, 350, 900, 2500] as const;
+// The "기니상자 열기" button (CompanionsScreen): guarantees a still-missing BOX_RESCUE_OUTFITS
+// companion for gems, same reveal as the free loop-4+ box, any time — not gated behind
+// reaching loop 4. Priced below the 3,000-gem guaranteed-pick price (unlocks.ts's
+// OUTFIT_GEM_PRICE) since which companion you get is left to chance.
+export const GEM_BOX_PRICE = 1500;
 // The winged gem: the catch itself pays this much immediately, and the ad it then offers
 // pays this many more on top; ads a day before only coins fly.
 export const FLYING_GEM_CATCH_REWARD = 1;
@@ -97,7 +109,6 @@ export const FIRST_CLEAR_GEMS = 25;
 export const FIRST_CLEAR_AD_GEMS = 25;
 // 회차 전환(applyLoopAdvance) 때 공격력 등은 초기값으로 리셋되지만 골드는 그대로 두면 모아둔
 // 돈으로 바로 강화를 질러 초반 스테이지를 원킬내 버리므로, 넘어갈 때 이 금액까지만 유지한다.
-export const LOOP_ADVANCE_GOLD_CAP = 5000;
 // 간호사기니: 공격이 적중할 때마다 지금 돌고 있는 음식 버프들의 남은 시간이 이만큼 늘어난다.
 export const NURSE_FOOD_EXTEND_MS = 1000;
 // 투명기니 (OUTFIT_NO_ATTACK, buffs.ts): how long each regular mob gets before it's passed by.
@@ -353,6 +364,17 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   // resolved — otherwise the fresh `initialState` would autosave over a real save
   // during the brief window before AsyncStorage responds.
   const [loaded, setLoaded] = useState(false);
+  // Real-money gem packages (see src/iap): connects to the store once the save is loaded, and
+  // credits gems for every delivered purchase — including one recovered from last session, not
+  // just ones made through this session's own ShopScreen.
+  useEffect(() => {
+    if (!loaded) return;
+    initIap();
+    return subscribeGemDelivery((sku) => {
+      const amount = GEM_PACK_AMOUNTS[sku];
+      setState((previous) => ({ ...previous, gems: previous.gems + amount }));
+    });
+  }, [loaded]);
   // Shown once after a load that found meaningful time away; dismissed by the player.
   const [offlineSummary, setOfflineSummary] = useState<OfflineSummary | null>(null);
   // Carries the save's lastSeenAt forward on every autosave so a later background event
@@ -853,10 +875,9 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   // forever, for the loop-gated outfits/comics below — only the difficulty curve itself no
   // longer scales off it, see getDifficultyStage), and 공격력/치명타 피해/치명타 확률/골드
   // 획득 reset to their fresh-save values so every loop climbs the exact same curve instead
-  // of starting instantly overpowered — 공속(보석 스탯)은 그대로 둠. 골드는 완전히 리셋하진
-  // 않지만 LOOP_ADVANCE_GOLD_CAP까지만 남겨서(쌓아둔 돈으로 바로 강화를 질러 초반을 원킬내는
-  // 걸 막음) `wonOutfit` is whatever openLoopBox found in the box (or null, including every
-  // loop before 4 — there's no box then).
+  // of starting instantly overpowered — 공속(보석 스탯)은 그대로 둠. 골드는 그대로 들고 간다
+  // (리셋 없음). `wonOutfit` is whatever openLoopBox found in the box (or null, including
+  // every loop before 4 — there's no box then).
   const applyLoopAdvance = (wonOutfit: Outfit | null) => {
     setState((previous) => {
       const loopsCompleted = (previous.loopsCompleted ?? 0) + 1;
@@ -873,7 +894,6 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         loopsCompleted,
         purchasedOutfits,
         currentStage: getStageLabel(0),
-        gold: Math.min(previous.gold, LOOP_ADVANCE_GOLD_CAP),
         attack: initialState.attack,
         criticalDamage: initialState.criticalDamage,
         criticalChance: initialState.criticalChance,
@@ -889,11 +909,13 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     battle.resetEnemy(getEnemyMaxHp(0, false) * mobHpScale);
   };
 
-  // Loop 4 is when 기니상자 starts showing up (see comics.ts's giniBoxRescue — this is the
-  // actual feature that comic was setting up the story for): closed until tapped open
-  // (`opened: false`), then holds whichever companion it found (or null — BOX_RESCUE_OUTFITS
-  // is empty for now, so it's always null until a new companion is added there).
-  const [loopBox, setLoopBox] = useState<{ opened: boolean; outfit: Outfit | null } | null>(null);
+  // Loop 4 is when 기니상자 starts showing up for free (see comics.ts's giniBoxRescue — this is
+  // the actual feature that comic was setting up the story for): closed until tapped open
+  // (`opened: false`), then holds whichever companion it found (or null once every
+  // BOX_RESCUE_OUTFITS companion is already owned). `fromLoop` tells dismissLoopBox whether
+  // this box is the one holding back a real loop advance (confirmLoopAdvance/forceOpenLoopBox)
+  // or a standalone gem purchase (buyGemBox) that shouldn't touch the loop at all.
+  const [loopBox, setLoopBox] = useState<{ opened: boolean; outfit: Outfit | null; fromLoop: boolean } | null>(null);
   const LOOP_BOX_STARTS_AT = 4;
 
   // Answers loopPrompt (see handleEnemyDefeat's atLastStage branch). 아니요 just closes it —
@@ -905,29 +927,34 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     setLoopPrompt(false);
     if (!proceed) return;
     if ((state.loopsCompleted ?? 0) + 1 >= LOOP_BOX_STARTS_AT) {
-      setLoopBox({ opened: false, outfit: null });
+      setLoopBox({ opened: false, outfit: null, fromLoop: true });
       return;
     }
     applyLoopAdvance(null);
   };
 
   // Taps the closed box: picks a random not-yet-owned companion out of BOX_RESCUE_OUTFITS (or
-  // null if every one of them — currently all of them, it's empty — is already owned/doesn't exist).
+  // null if every one of them is already owned).
   const openLoopBox = () => {
     if (!loopBox || loopBox.opened) return;
     const owned = state.purchasedOutfits ?? [];
     const pool = BOX_RESCUE_OUTFITS.filter((outfit) => !owned.includes(outfit));
     const won = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
-    setLoopBox({ opened: true, outfit: won });
+    setLoopBox({ opened: true, outfit: won, fromLoop: loopBox.fromLoop });
   };
 
-  // Closes the open box and finally applies the loop advance it was holding back, handing
-  // whatever it found (or null) to applyLoopAdvance so a real win actually joins the roster.
+  // Closes the open box. A real loop box finally applies the loop advance it was holding
+  // back, handing whatever it found (or null) to applyLoopAdvance so a real win actually
+  // joins the roster; a gem-bought box just grants its companion outright, nothing else changes.
   const dismissLoopBox = () => {
     if (!loopBox) return;
-    const won = loopBox.outfit;
+    const { outfit: won, fromLoop } = loopBox;
     setLoopBox(null);
-    applyLoopAdvance(won);
+    if (fromLoop) {
+      applyLoopAdvance(won);
+    } else if (won) {
+      setState((previous) => ({ ...previous, purchasedOutfits: [...(previous.purchasedOutfits ?? []), won] }));
+    }
   };
 
   // Dev cheat (SettingsModal, __DEV__ only): pops the closed box on demand, without actually
@@ -935,9 +962,21 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   // dismisses exactly like the real thing (loop still advances on 확인, same as always).
   const forceOpenLoopBox = () => {
     if (loopBox) return;
-    setLoopBox({ opened: false, outfit: null });
+    setLoopBox({ opened: false, outfit: null, fromLoop: true });
   };
 
+  // Spends gems for a guaranteed-still-missing BOX_RESCUE_OUTFITS companion, any time — not
+  // gated behind reaching loop 4 like the free box. Returns false (no state change) if the
+  // player can't afford it or every box companion is already owned.
+  const buyGemBox = () => {
+    if (loopBox) return false;
+    const owned = state.purchasedOutfits ?? [];
+    if (BOX_RESCUE_OUTFITS.every((outfit) => owned.includes(outfit))) return false;
+    if (state.gems < GEM_BOX_PRICE) return false;
+    setState((previous) => (previous.gems < GEM_BOX_PRICE ? previous : { ...previous, gems: previous.gems - GEM_BOX_PRICE }));
+    setLoopBox({ opened: false, outfit: null, fromLoop: false });
+    return true;
+  };
 
   // 간호사기니: pushes every still-running food buff's expiry out by `ms` — her passive (every
   // landed hit, NURSE_FOOD_EXTEND_MS, gated to while she's actually equipped since onHit fires
@@ -1989,6 +2028,10 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     openLoopBox,
     dismissLoopBox,
     forceOpenLoopBox,
+    buyGemBox,
+    // Whether buyGemBox has anything left to find — every BOX_RESCUE_OUTFITS companion
+    // already owned disables the shop button instead of selling a guaranteed-empty pull.
+    gemBoxHasStock: BOX_RESCUE_OUTFITS.some((outfit) => !(state.purchasedOutfits ?? []).includes(outfit)),
     // What's been opened in the album and the recipe shop stays open.
     clearedStages: getClearedBosses(state),
     // Closing without the ad still pays the base gems.
@@ -2131,6 +2174,22 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         const paid = kind === "gems" ? { gems: previous.gems + AD_GEMS_REWARD } : { gold: previous.gold + gold, totalGoldEarned: (previous.totalGoldEarned ?? 0) + gold };
         return { ...previous, ...paid, shopAds: { ...used, [kind]: used[kind] + 1 } };
       });
+    },
+    // What a gold pack (see GOLD_PACK_MOBS) pays right now, for the shop to show before buying.
+    goldPackAmount: (tier: number) => Math.max(1, Math.round(currentMobGold() * GOLD_PACK_MOBS[tier])),
+    // Spends gems for a stage-scaled chunk of gold (GOLD_PACK_MOBS/GOLD_PACK_GEM_COST, by
+    // tier index). Returns false without changing state if the player can't afford it.
+    buyGoldWithGems: (tier: number) => {
+      const cost = GOLD_PACK_GEM_COST[tier];
+      if (state.gems < cost) return false;
+      const gold = Math.max(1, Math.round(currentMobGold() * GOLD_PACK_MOBS[tier]));
+      setState((previous) => ({
+        ...previous,
+        gems: previous.gems - cost,
+        gold: previous.gold + gold,
+        totalGoldEarned: (previous.totalGoldEarned ?? 0) + gold,
+      }));
+      return true;
     },
   };
 }
