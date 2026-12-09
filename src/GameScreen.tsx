@@ -20,7 +20,6 @@ import { InventoryScreen } from "./screens/InventoryScreen";
 import { StatsScreen } from "./screens/StatsScreen";
 import { GuideScreen } from "./screens/GuideScreen";
 import { CreditsScreen } from "./screens/CreditsScreen";
-import { BusinessInfoScreen } from "./screens/BusinessInfoScreen";
 import { BackupScreen } from "./screens/BackupScreen";
 import { WhatsNewModal } from "./components/WhatsNewModal";
 import { CompanionIntroModal } from "./components/CompanionIntroModal";
@@ -80,7 +79,6 @@ const TAB_PARENT: Partial<Record<Tab, Tab>> = {
   guide: "battle",
   credits: "battle",
   backup: "battle",
-  business: "battle",
 };
 
 // `onRestoreSave`: replaces the whole save with a backup's and restarts the game on it (App
@@ -389,8 +387,6 @@ export function GameScreen({ onRestoreSave }: { onRestoreSave: (state: GameState
         return <GuideScreen />;
       case "credits":
         return <CreditsScreen />;
-      case "business":
-        return <BusinessInfoScreen />;
       case "backup":
         return <BackupScreen state={state} onRestore={onRestoreSave} />;
       case "companions":

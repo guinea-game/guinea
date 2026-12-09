@@ -49,8 +49,8 @@ export function SettingsModal({
   // Opens every story comic in the album, then shows the album.
   onUnlockAllComics: () => void;
   onResetRequest: () => void;
-  // Full pages opened from here (guide / backup / credits / business info) and the update list.
-  onOpenPage: (page: "stats" | "guide" | "backup" | "credits" | "business") => void;
+  // Full pages opened from here (guide / backup / credits) and the update list.
+  onOpenPage: (page: "stats" | "guide" | "backup" | "credits") => void;
   onOpenWhatsNew: () => void;
   onClose: () => void;
 }) {
@@ -158,7 +158,6 @@ export function SettingsModal({
                 ["guide", t("게임 가이드", "Game Guide")],
                 ["backup", t("세이브 백업", "Save Backup")],
                 ["credits", t("크레딧", "Credits")],
-                ["business", t("사업자 정보", "Business Information")],
               ] as const
             ).map(([page, label]) => (
               <GameButton

@@ -44,7 +44,6 @@ const NAV_LABEL_EN: Record<Tab, string> = {
   guide: "Guide",
   credits: "Credits",
   backup: "Backup",
-  business: "Business Info",
 };
 
 // `badges`: a red dot on a tab with something new waiting (요리: a newly unlocked recipe).

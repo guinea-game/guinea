@@ -389,6 +389,13 @@ export function ShopScreen({ game }: { game: UseGameState }) {
           onCancel={() => setFreeBoxAdOpen(false)}
         />
       )}
+
+      {/* 전자상거래법상 사업자 정보 고지 — 버튼 없이, 눈에 띄지 않는 작은 글씨로 페이지 맨 아래에만. */}
+      <Text style={styles.businessInfo}>
+        상호: 삼이이 · 대표자: 김성일 · 사업자등록번호: 621-29-02067{"\n"}
+        사업장 소재지: 전남광주통합특별시 북구 천지인로 59-1{"\n"}
+        업태/종목: 정보통신업 / 모바일 게임 소프트웨어 개발 및 공급업
+      </Text>
     </View>
   );
 }
@@ -441,4 +448,8 @@ const styles = StyleSheet.create({
   removeAdsSection: { alignItems: "center" },
   removeAdsDesc: { marginBottom: 14, fontFamily: fonts.light, letterSpacing: -0.36, fontSize: 13, lineHeight: 18, color: colors.brown, textAlign: "center" },
   removeAdsOwned: { fontSize: 14, fontWeight: "800", fontFamily: fonts.bold, color: colors.green, textAlign: "center" },
+
+  // Deliberately tiny and low-contrast (not colors.brown/ink) — a legal footnote, not something
+  // meant to draw the eye the way the rest of this page does.
+  businessInfo: { marginTop: 18, fontFamily: fonts.light, letterSpacing: -0.2, fontSize: 13, lineHeight: 17, color: "#b9ad99", textAlign: "center" },
 });

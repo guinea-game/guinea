@@ -48,7 +48,7 @@ export function GameHeader({
   onReplayTutorial: () => void;
   onOpenComics: () => void;
   onUnlockAllComics: () => void;
-  onOpenPage: (page: "stats" | "guide" | "backup" | "credits" | "business") => void;
+  onOpenPage: (page: "stats" | "guide" | "backup" | "credits") => void;
   onOpenWhatsNew: () => void;
 }) {
   const { width: screenWidth } = useWindowDimensions();
