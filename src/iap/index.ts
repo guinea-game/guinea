@@ -30,3 +30,24 @@ export function purchaseGemPack(sku: GemPackSku): Promise<PurchaseOutcome> {
   void sku;
   return Promise.resolve("failed");
 }
+
+export type RemoveAdsInfo = { priceLabel: string };
+
+export function getRemoveAdsProduct(): RemoveAdsInfo | null {
+  return null;
+}
+
+export function subscribeRemoveAdsProduct(listener: () => void) {
+  void listener;
+  return () => {};
+}
+
+// Fires once the 광고 제거 purchase is granted — including one recovered at launch.
+export function subscribeAdsRemovedDelivery(listener: () => void) {
+  void listener;
+  return () => {};
+}
+
+export function purchaseRemoveAds(): Promise<PurchaseOutcome> {
+  return Promise.resolve("failed");
+}

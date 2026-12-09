@@ -1,8 +1,9 @@
-import { Modal, Pressable, StyleSheet, Image } from "react-native";
+import { Modal, Pressable, StyleSheet, Image, View } from "react-native";
 import { Text } from "./GameText";
 import { colors, fonts } from "../theme";
 import { ModalFrame } from "./ModalFrame";
 import { GameButton } from "./GameButton";
+import { AdBadge } from "./AdBadge";
 import { uiImages } from "../assets";
 import { t } from "../i18n";
 
@@ -15,6 +16,10 @@ export function GiniBoxModal({
   gemPrice,
   hasStock,
   remaining,
+  // First-install-only perk (useGameState's freeBoxOfferAvailable/watchAdForFreeBox): one ad
+  // in place of the usual gem price, good exactly once per install.
+  freeOfferAvailable,
+  onWatchAd,
   onBuyGems,
   onClose,
 }: {
@@ -23,6 +28,8 @@ export function GiniBoxModal({
   hasStock: boolean;
   // How many BOX_RESCUE_OUTFITS companions are still missing — the odds disclosure (1/N).
   remaining: number;
+  freeOfferAvailable?: boolean;
+  onWatchAd?: () => void;
   onBuyGems: () => void;
   onClose: () => void;
 }) {
@@ -38,6 +45,15 @@ export function GiniBoxModal({
               ? t(`아직 없는 동료 ${remaining}명 중 1명 (각 1/${remaining} 확률)`, `1 of ${remaining} still-missing companions (1/${remaining} odds each)`)
               : t("상자 동료를 모두 모았어요!", "You've collected every box companion!")}
           </Text>
+          {hasStock && freeOfferAvailable && (
+            <View style={styles.freeRow}>
+              <Text style={styles.freeTag}>{t("첫 설치 기념 · 1회 한정", "First-install · one-time")}</Text>
+              <GameButton variant="green" onPress={onWatchAd} style={styles.button}>
+                {t("광고 보고 무료로 열기", "Watch an Ad to Open Free")}
+              </GameButton>
+              <AdBadge />
+            </View>
+          )}
           {hasStock && (
             <GameButton variant={gems >= gemPrice ? "gold" : "pillGray"} disabled={gems < gemPrice} onPress={onBuyGems} style={styles.button}>
               {t(`보석 ${gemPrice}개`, `${gemPrice} Gems`)}
@@ -59,4 +75,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 19, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink, textAlign: "center" },
   message: { fontFamily: fonts.light, letterSpacing: -0.36, marginTop: 8, fontSize: 12, color: colors.brown, textAlign: "center", lineHeight: 16 },
   button: { marginTop: 16, minWidth: 180 },
+  freeRow: { alignItems: "center" },
+  freeTag: { marginTop: 14, fontSize: 11, fontWeight: "900", fontFamily: fonts.bold, color: colors.green },
 });

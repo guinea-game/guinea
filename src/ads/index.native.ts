@@ -12,6 +12,15 @@ import { setBgmSuspended } from "../sound";
 
 export type AdResult = "earned" | "dismissed" | "failed";
 
+// Set from the save's own adsRemoved flag (see useGameState) once the 광고 제거 purchase is
+// owned — showRewardedAd then grants the reward with no actual ad call, and showInterstitial
+// simply never shows one. The SDK itself is still initialized either way (nothing here stops
+// ensureTrackingPermission/initAds from running), there's just nothing shown from this point on.
+let adsRemoved = false;
+export function setAdsRemoved(removed: boolean) {
+  adsRemoved = removed;
+}
+
 // Unity LevelPlay (ironSource's successor) — Android and iOS are registered as separate apps on
 // the actual ad-serving backend, platform.ironsrc.com (NOT the newer cloud.unity.com UA/analytics
 // dashboard, whose "Game ID" field is a different, unrelated identifier — using that one here is
@@ -365,6 +374,7 @@ export function cancelRewardedWait() {
 }
 
 export async function showRewardedAd(onAboutToShow?: () => Promise<void>): Promise<AdResult> {
+  if (adsRemoved) return "earned";
   if (showing) return "failed";
   waitCancelled = false;
   // Claimed synchronously, before any `await` below, not after — otherwise a second call that
@@ -399,6 +409,7 @@ export function launchAdTestSuite() {
 
 // Shows the preloaded interstitial if there is one; resolves true once it was shown and closed.
 export async function showInterstitial(): Promise<boolean> {
+  if (adsRemoved) return false;
   if (showing) return false;
   // Same early-claim as showRewardedAd() above — see its comment.
   showing = true;

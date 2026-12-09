@@ -4,6 +4,14 @@
 
 export type AdResult = "earned" | "dismissed" | "failed";
 
+// Set from the save's own adsRemoved flag (see useGameState) once the 광고 제거 purchase is
+// owned — every ad call below then skips straight to its no-ad outcome, same idea as the
+// native module (src/ads/index.native.ts) but with no real SDK here to begin with.
+let adsRemoved = false;
+export function setAdsRemoved(removed: boolean) {
+  adsRemoved = removed;
+}
+
 // No ATT prompt outside iOS/Android — always "determined" (there's nothing to ask).
 export function ensureTrackingPermission(): Promise<boolean> {
   return Promise.resolve(true);
@@ -36,7 +44,7 @@ export function showInterstitial(): Promise<boolean> {
 
 export function showRewardedAd(onAboutToShow?: () => Promise<void>): Promise<AdResult> {
   void onAboutToShow;
-  return Promise.resolve("failed");
+  return Promise.resolve(adsRemoved ? "earned" : "failed");
 }
 
 export function cancelRewardedWait() {}

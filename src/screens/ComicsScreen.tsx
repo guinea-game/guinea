@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../components/GameText";
 import { colors, fonts } from "../theme";
@@ -22,15 +21,6 @@ function unlockLabelEn(ko: string): string {
   if (match) return `Unlocks on first defeating stage ${match[1]}'s boss`;
   return ko;
 }
-
-// The album opens on a list of story roads; picking one shows its episodes. 모험의 길 is
-// the main run (1~50화, then the later loops' episodes as "2회차 1화"…); the next road is
-// still being written, so its entry only says it's coming.
-type Road = "adventure" | "next";
-const ROADS: { id: Road; label: string; labelEn: string; ready: boolean }[] = [
-  { id: "adventure", label: "모험의 길", labelEn: "Adventure Road", ready: true },
-  { id: "next", label: "???의 길", labelEn: "??? Road", ready: false },
-];
 
 // Which loop a comic belongs to: the first run's comics are loop 1; a later-loop comic is
 // the loop it plays in (one that fires on a loop's last boss belongs to that loop).
@@ -78,9 +68,6 @@ export function ComicsScreen({
   // apprenticeGini unlocks by having been shown once (GameScreen's comic chain), not by a
   // stage clear, so getUnlockedComics (clearedStages-based) alone can't see it.
   const isOpen = (id: ComicId) => unlocked.includes(id) || seen.has(id);
-  const [road, setRoad] = useState<Road | null>(null);
-  const openCount = COMIC_ORDER.filter(isOpen).length;
-  const hasNew = COMIC_ORDER.some((id) => isOpen(id) && !seen.has(id));
   const episodes = episodeLabels();
 
   return (
@@ -92,55 +79,6 @@ export function ComicsScreen({
         <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t("모험 지도로 돌아가기", "Back to Adventure Map")} hitSlop={6} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Image source={icons.map} style={styles.backIcon} />
         </Pressable>
-      </View>
-      {road === null ? (
-        // The road list: 모험의 길 opens its episodes; the next road is still on its way.
-        <View style={styles.list}>
-          {ROADS.map((item) => {
-            const roadCover = COMICS.opening.panels[0];
-            return (
-              <Pressable
-                key={item.id}
-                disabled={!item.ready}
-                onPress={() => setRoad(item.id)}
-                accessibilityRole="button"
-                accessibilityLabel={item.ready ? t(item.label, item.labelEn) : t(`${item.label}, 준비 중`, `${item.labelEn}, coming soon`)}
-                style={({ pressed }) => [pressed && styles.pressed]}
-              >
-                <Panel slice={item.ready ? kit.panel : kit.inset} scale={0.4} style={styles.card}>
-                  <View style={[styles.cover, { aspectRatio: 1 / roadCover.aspect }]}>
-                    <Image source={roadCover.image} style={[styles.coverImage, !item.ready && styles.coverLocked]} />
-                    {!item.ready && (
-                      <View style={styles.lockVeil}>
-                        <Text style={styles.soonVeil}>{t("준비 중", "Soon")}</Text>
-                      </View>
-                    )}
-                    {item.ready && hasNew && (
-                      <View style={styles.newTag}>
-                        <Text style={styles.newText}>NEW</Text>
-                      </View>
-                    )}
-                  </View>
-                  <View style={styles.copy}>
-                    <Text style={[styles.roadTitle, !item.ready && styles.titleLocked]}>{t(item.label, item.labelEn)}</Text>
-                    <Text style={styles.condition}>
-                      {item.ready
-                        ? t(`모은 이야기 ${openCount} / ${COMIC_ORDER.length}`, `Stories ${openCount} / ${COMIC_ORDER.length}`)
-                        : t("새로운 이야기를 준비하고 있어요", "A new story is on its way")}
-                    </Text>
-                  </View>
-                </Panel>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : (
-      <>
-      <View style={styles.roadHead}>
-        <Pressable onPress={() => setRoad(null)} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [pressed && styles.pressed]}>
-          <Text style={styles.roadBack}>{t("‹ 이야기 목록", "‹ Stories")}</Text>
-        </Pressable>
-        <Text style={styles.roadHeadTitle}>{t(ROADS.find((item) => item.id === road)!.label, ROADS.find((item) => item.id === road)!.labelEn)}</Text>
       </View>
       <Text style={styles.count}>
         {t(`모은 이야기 ${COMIC_ORDER.filter(isOpen).length} / ${COMIC_ORDER.length}`, `Stories Collected ${COMIC_ORDER.filter(isOpen).length} / ${COMIC_ORDER.length}`)}
@@ -194,8 +132,6 @@ export function ComicsScreen({
           );
         })}
       </View>
-      </>
-      )}
     </View>
   );
 }
@@ -209,11 +145,6 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.97 }] },
   entry: { gap: 10 },
   loopHeading: { marginTop: 8, marginLeft: 4, fontSize: 16, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
-  roadTitle: { fontSize: 17, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
-  soonVeil: { fontSize: 13, fontWeight: "900", fontFamily: fonts.bold, color: colors.cream },
-  roadHead: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 2, marginBottom: 8, marginLeft: 4 },
-  roadBack: { fontSize: 13, fontWeight: "900", fontFamily: fonts.bold, color: colors.green },
-  roadHeadTitle: { fontSize: 15, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
   count: { marginBottom: 8, marginLeft: 4, fontSize: 12, fontWeight: "800", fontFamily: fonts.bold, color: colors.brown },
   list: { gap: 10 },
   card: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 13 },

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ResourceBar } from "../components/ResourceBar";
 import { GameButton } from "../components/GameButton";
 import { RewardedAdModal } from "../components/RewardedAdModal";
-import { creamSlices, currencyImages, goldKit, merchantImages, uiImages } from "../assets";
+import { creamSlices, currencyImages, goldKit, kitImages, merchantImages, uiImages } from "../assets";
 import { NineSlice, Panel } from "../components/NineSlice";
 import { ShopHero, useShopTalk } from "../components/ShopScene";
 import { IconCaption } from "../components/IconCaption";
@@ -18,7 +18,7 @@ import { GiniBoxModal } from "../components/GiniBoxModal";
 import { formatGameNumber } from "../state/gameMath";
 import { AD_GEMS_REWARD, GEM_BOX_PRICE, GOLD_PACK_GEM_COST, SHOP_ADS_PER_DAY, type UseGameState } from "../state/useGameState";
 import { BOX_RESCUE_OUTFITS } from "../state/unlocks";
-import { getGemPacks, initIap, purchaseGemPack, subscribeGemPacks, type GemPackInfo } from "../iap";
+import { getGemPacks, getRemoveAdsProduct, initIap, purchaseGemPack, purchaseRemoveAds, subscribeGemPacks, subscribeRemoveAdsProduct, type GemPackInfo, type RemoveAdsInfo } from "../iap";
 import type { GemPackSku } from "../state/iapCatalog";
 import { t } from "../i18n";
 
@@ -138,6 +138,27 @@ export function ShopScreen({ game }: { game: UseGameState }) {
     }
   };
 
+  // 광고 제거: a single non-consumable purchase. Once owned (game.state.adsRemoved), every
+  // "watch an ad for X" button in the game just hands its reward out with no ad (src/ads), and
+  // this panel switches to a plain "already owned" notice instead of a buy button.
+  const [removeAdsProduct, setRemoveAdsProduct] = useState<RemoveAdsInfo | null>(getRemoveAdsProduct());
+  const [buyingRemoveAds, setBuyingRemoveAds] = useState(false);
+  useEffect(() => {
+    initIap();
+    return subscribeRemoveAdsProduct(() => setRemoveAdsProduct(getRemoveAdsProduct()));
+  }, []);
+  const buyRemoveAds = async () => {
+    if (buyingRemoveAds) return;
+    setBuyingRemoveAds(true);
+    const result = await purchaseRemoveAds();
+    setBuyingRemoveAds(false);
+    if (result === "bought") {
+      say(merchantImages.wave, t("고마워요! 이제 광고 없이 즐길 수 있어요.", "Thank you! No more ads from here on."));
+    } else if (result === "failed") {
+      say(merchantImages.wave, t("구매를 완료하지 못했어요. 잠시 후 다시 시도해 줘요.", "The purchase didn't go through. Please try again in a bit."));
+    }
+  };
+
   const selectTab = (id: PackKind) => {
     setTab(id);
     say(TAB_TALK[id].pose, t(TAB_TALK[id].line, TAB_TALK_EN[id]));
@@ -151,6 +172,13 @@ export function ShopScreen({ game }: { game: UseGameState }) {
   const buyGiniBoxWithGems = () => {
     setGiniBoxMenuOpen(false);
     game.buyGemBox();
+  };
+  // The first-install-only free pull (game.freeBoxOfferAvailable/watchAdForFreeBox): offered
+  // from the same menu, one ad in place of the usual gem price.
+  const [freeBoxAdOpen, setFreeBoxAdOpen] = useState(false);
+  const watchAdForFreeBox = () => {
+    setGiniBoxMenuOpen(false);
+    setFreeBoxAdOpen(true);
   };
 
   return (
@@ -175,10 +203,13 @@ export function ShopScreen({ game }: { game: UseGameState }) {
           <Pressable
             onPress={() => setGiniBoxMenuOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel={t("기니상자 열기", "Open the Gini Box")}
+            accessibilityLabel={game.freeBoxOfferAvailable ? t("기니상자 열기, 무료 상자 받을 수 있음", "Open the Gini Box, a free box is waiting") : t("기니상자 열기", "Open the Gini Box")}
             style={({ pressed }) => [styles.giniBox, pressed && styles.pressed]}
           >
             <Image source={uiImages.guineaBox} style={styles.giniBoxIcon} />
+            {/* The first-install free pull waiting to be claimed — same red-dot language the
+                rest of the game uses for "something to collect" (bag full, unclaimed stars). */}
+            {game.freeBoxOfferAvailable && <Image source={kitImages.dotRed} style={styles.giniBoxDot} />}
             <IconCaption offset={-8}>{t("기니상자", "Gini Box")}</IconCaption>
           </Pressable>
         </View>
@@ -288,6 +319,36 @@ export function ShopScreen({ game }: { game: UseGameState }) {
         </View>
       </Section>
 
+      {/* 광고 제거: one non-consumable purchase. Owned, every "광고 보기" button elsewhere just
+          hands its reward out immediately — see showRewardedAd's adsRemoved short-circuit. */}
+      <Section title={t("광고 제거", "Remove Ads")} style={[styles.freeSection, styles.removeAdsSection]}>
+        {game.state.adsRemoved ? (
+          <Text style={styles.removeAdsOwned}>{t("광고 없이 즐기고 있어요. 고마워요!", "You're enjoying the game ad-free. Thank you!")}</Text>
+        ) : (
+          <>
+            <Text style={styles.removeAdsDesc}>
+              {t(
+                "한 번 구매하면 그 뒤로 모든 광고가 사라져요. 배속·보석 받기 같은 '광고 보기' 버튼도 광고 없이 바로 눌러서 받을 수 있어요.",
+                "Buy once and every ad is gone for good — buttons like 2x speed or claiming gems work instantly, no ad required.",
+              )}
+            </Text>
+            {Platform.OS === "web" && <Text style={styles.notice}>{t("구매는 앱에서 이용할 수 있어요.", "Purchases are available in the app.")}</Text>}
+            <GoldButton
+              label={
+                Platform.OS === "web"
+                  ? t("앱에서 구매", "Buy in App")
+                  : buyingRemoveAds
+                    ? t("구매 중…", "Buying…")
+                    : (removeAdsProduct?.priceLabel ?? t("불러오는 중…", "Loading…"))
+              }
+              disabled={Platform.OS === "web" || !removeAdsProduct || buyingRemoveAds}
+              onPress={buyRemoveAds}
+              accessibilityLabel={t("광고 제거 구매", "Buy Remove Ads")}
+            />
+          </>
+        )}
+      </Section>
+
       {watching && (
         <RewardedAdModal
           message={t(`대신 섭섭하지 않게 ${reward(watching)}는 그대로 챙겨드릴게요.`, `No hard feelings — you'll still get ${reward(watching)} either way.`)}
@@ -307,8 +368,25 @@ export function ShopScreen({ game }: { game: UseGameState }) {
           gemPrice={GEM_BOX_PRICE}
           hasStock={remainingBoxOutfits > 0}
           remaining={remainingBoxOutfits}
+          freeOfferAvailable={game.freeBoxOfferAvailable}
+          onWatchAd={watchAdForFreeBox}
           onBuyGems={buyGiniBoxWithGems}
           onClose={() => setGiniBoxMenuOpen(false)}
+        />
+      )}
+
+      {freeBoxAdOpen && (
+        <RewardedAdModal
+          message={t(
+            "대신 섭섭하지 않게 무료 기니상자는 그대로 열어드릴게요.",
+            "No hard feelings — you'll still get the free Gini Box either way.",
+          )}
+          claimLabel={t("무료 상자 열기", "Open the Free Box")}
+          onClaim={() => {
+            game.watchAdForFreeBox();
+            setFreeBoxAdOpen(false);
+          }}
+          onCancel={() => setFreeBoxAdOpen(false)}
         />
       )}
     </View>
@@ -329,10 +407,12 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "800", fontFamily: fonts.bold, color: colors.cream, letterSpacing: -0.5 },
 
   pressed: { transform: [{ scale: 0.96 }] },
-  // Bottom-right of the scene — clear of the keeper (bottom-left) and its speech bubble
-  // (top, see ShopScene's bare-mode layout).
-  giniBox: { position: "absolute", right: 4, bottom: 10, width: 76, alignItems: "center" },
+  // Bottom-centre of the scene — clear of the keeper (bottom-left) and its speech bubble (top,
+  // see ShopScene's bare-mode layout). Centred via left: 50% + a negative half-width margin
+  // (the usual RN trick for centering an absolutely positioned view of a known width).
+  giniBox: { position: "absolute", left: "50%", marginLeft: -38, bottom: 10, width: 76, alignItems: "center" },
   giniBoxIcon: { width: 64, height: 64, resizeMode: "contain" },
+  giniBoxDot: { position: "absolute", top: 2, right: 10, width: 16, height: 16 },
   panel: { paddingTop: 26, paddingHorizontal: 22, paddingBottom: 24 },
   panelTitle: { alignSelf: "center", marginBottom: 12, fontSize: 17, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
 
@@ -357,4 +437,8 @@ const styles = StyleSheet.create({
   packIcon: { width: 56, height: 50, resizeMode: "contain", opacity: 0.9 },
   packName: { fontSize: 15, fontWeight: "900", fontFamily: fonts.bold, color: colors.ink },
   packAmount: { fontSize: 12, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink },
+
+  removeAdsSection: { alignItems: "center" },
+  removeAdsDesc: { marginBottom: 14, fontFamily: fonts.light, letterSpacing: -0.36, fontSize: 13, lineHeight: 18, color: colors.brown, textAlign: "center" },
+  removeAdsOwned: { fontSize: 14, fontWeight: "800", fontFamily: fonts.bold, color: colors.green, textAlign: "center" },
 });

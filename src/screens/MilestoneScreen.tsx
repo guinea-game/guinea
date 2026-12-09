@@ -98,6 +98,9 @@ export function MilestoneScreen({
   // This page scrolls itself (so its heading can stay pinned on top): its own scroller, the
   // window's height, and the pinned heading's height feed the "open on the current stage" jump.
   const scroll = useRef<ScrollView>(null);
+  // The pinned header's own measured height — used both to keep the scroller's content clear
+  // of it (paddingTop below) and in tryFocus's offset math.
+  const [headerHeight, setHeaderHeight] = useState(0);
   const focus = useRef<{ view?: number; header?: number; list?: number; card?: { y: number; height: number }; done?: boolean }>({});
   const tryFocus = () => {
     const { view: viewHeight, header, list, card, done } = focus.current;
@@ -113,71 +116,17 @@ export function MilestoneScreen({
   };
 
   return (
+    <View style={styles.pageWrap}>
     <ScrollView
       ref={scroll}
       style={styles.scroller}
-      contentContainerStyle={styles.page}
+      contentContainerStyle={[styles.page, { paddingTop: headerHeight }]}
       showsVerticalScrollIndicator={false}
-      // The heading (title + 도감/만화보기) stays pinned at the top while the stages scroll.
-      stickyHeaderIndices={[0]}
       onLayout={(event) => {
         focus.current.view = event.nativeEvent.layout.height;
         tryFocus();
       }}
     >
-      <View
-        style={styles.stickyArea}
-        onLayout={(event) => {
-          focus.current.header = event.nativeEvent.layout.height;
-          tryFocus();
-        }}
-      >
-        <View style={styles.headingRow}>
-          <View style={styles.heading}>
-            <PageHeading title={heading.title} badge={heading.badge} description={heading.description} />
-          </View>
-          {/* Bare icon: the purple book opens the monster codex, the map brings you back. */}
-          <View style={styles.toggles}>
-            {(["map", "monsters"] as Page[])
-              .filter((item) => item !== view)
-              .map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => setView(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={headings[item].open}
-                  hitSlop={6}
-                  style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
-                >
-                  <Image source={headings[item].icon} style={styles.toggleIcon} />
-                  <IconCaption shift={item === "map" ? 4 : 0}>{headings[item].caption}</IconCaption>
-                </Pressable>
-              ))}
-            <Pressable
-              onPress={onOpenComics}
-              accessibilityRole="button"
-              accessibilityLabel={t("추억 앨범 열기", "Open Memory Album")}
-              hitSlop={6}
-              style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
-            >
-              <Image source={icons.scroll} style={styles.toggleIcon} />
-              <IconCaption>{t("만화보기", "View Comics")}</IconCaption>
-            </Pressable>
-          </View>
-        </View>
-        {/* Pinned together with the title above, not left inside the scrolling body — the
-            map opens centred on the current stage's card (tryFocus below), which would
-            otherwise scroll this right off the top before a player ever saw it. */}
-        {view === "map" && regionScreen !== "list" && (
-          <RegionNav
-            region={regionScreen}
-            highestStageNumber={highestStageNumber}
-            onBack={() => setRegionScreen("list")}
-            onPrev={regionScreen > 0 ? () => setRegionScreen(regionScreen - 1) : undefined}
-            onNext={regionScreen < STAGE_REGIONS.length - 1 ? () => setRegionScreen(regionScreen + 1) : undefined}
-          />
-        )}
-      </View>
       <View style={styles.body}>
       {view === "monsters" ? (
         <MonsterCodex highestStageNumber={codexStageNumber} reachedStage={highestStageNumber} onGoStage={onGoStageFromCodex} />
@@ -279,17 +228,80 @@ export function MilestoneScreen({
         })}
       </View>
       )}
-      {starInfo !== null && (
-        <ChallengeInfoModal
-          stage={starInfo}
-          mask={stageStars?.[String(starInfo)] ?? 0}
-          unclaimed={getUnclaimedStars({ stageStars, stageStarsClaimed }, starInfo)}
-          onClaim={() => onClaimStars(starInfo)}
-          onClose={() => setStarInfo(null)}
-        />
-      )}
       </View>
     </ScrollView>
+    {/* Rendered as the ScrollView's sibling, not its (stickyHeaderIndices-pinned) child — a
+        sticky header is just a repositioned child on native, and on Android specifically the
+        later-scrolled card list could still end up catching taps meant for the 만화보기/몬스터
+        도감 buttons underneath it. A real sibling painted after the ScrollView is unambiguously
+        on top for both drawing and touch dispatch on every platform, no zIndex guesswork
+        needed. headerHeight (measured below) pads the ScrollView's own content so nothing
+        starts out hidden under it. */}
+    <View
+      style={styles.stickyArea}
+      onLayout={(event) => {
+        const height = event.nativeEvent.layout.height;
+        setHeaderHeight(height);
+        focus.current.header = height;
+        tryFocus();
+      }}
+    >
+      <View style={styles.headingRow}>
+        <View style={styles.heading}>
+          <PageHeading title={heading.title} badge={heading.badge} description={heading.description} />
+        </View>
+        {/* Bare icon: the purple book opens the monster codex, the map brings you back. */}
+        <View style={styles.toggles}>
+          {(["map", "monsters"] as Page[])
+            .filter((item) => item !== view)
+            .map((item) => (
+              <Pressable
+                key={item}
+                onPress={() => setView(item)}
+                accessibilityRole="button"
+                accessibilityLabel={headings[item].open}
+                hitSlop={6}
+                style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
+              >
+                <Image source={headings[item].icon} style={styles.toggleIcon} />
+                <IconCaption shift={item === "map" ? 4 : 0}>{headings[item].caption}</IconCaption>
+              </Pressable>
+            ))}
+          <Pressable
+            onPress={onOpenComics}
+            accessibilityRole="button"
+            accessibilityLabel={t("추억 앨범 열기", "Open Memory Album")}
+            hitSlop={6}
+            style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
+          >
+            <Image source={icons.scroll} style={styles.toggleIcon} />
+            <IconCaption>{t("만화보기", "View Comics")}</IconCaption>
+          </Pressable>
+        </View>
+      </View>
+      {/* Pinned together with the title above, not left inside the scrolling body — the
+          map opens centred on the current stage's card (tryFocus below), which would
+          otherwise scroll this right off the top before a player ever saw it. */}
+      {view === "map" && regionScreen !== "list" && (
+        <RegionNav
+          region={regionScreen}
+          highestStageNumber={highestStageNumber}
+          onBack={() => setRegionScreen("list")}
+          onPrev={regionScreen > 0 ? () => setRegionScreen(regionScreen - 1) : undefined}
+          onNext={regionScreen < STAGE_REGIONS.length - 1 ? () => setRegionScreen(regionScreen + 1) : undefined}
+        />
+      )}
+    </View>
+    {starInfo !== null && (
+      <ChallengeInfoModal
+        stage={starInfo}
+        mask={stageStars?.[String(starInfo)] ?? 0}
+        unclaimed={getUnclaimedStars({ stageStars, stageStarsClaimed }, starInfo)}
+        onClaim={() => onClaimStars(starInfo)}
+        onClose={() => setStarInfo(null)}
+      />
+    )}
+    </View>
   );
 }
 
@@ -523,12 +535,13 @@ const CARD_PAD_TOP = 14;
 const CARD_PAD_BOTTOM = 16;
 
 const styles = StyleSheet.create({
+  pageWrap: { flex: 1 },
   pathSlot: { height: PATH_GAP, zIndex: 0 },
-  // zIndex so this sticky header stays above the scrolled stage cards on native — on web
-  // stickyHeaderIndices is real CSS `position: sticky` and always wins, but on iOS/Android
-  // it's just a repositioned sibling, so the later-drawn card list painted (and ate taps)
-  // over the 만화보기/몬스터 도감 buttons whenever a card scrolled up underneath them.
-  stickyArea: { backgroundColor: colors.page, zIndex: 10, paddingTop: 20 },
+  // A real sibling of the ScrollView (see the render above), pinned here with position:
+  // absolute instead of the ScrollView's own stickyHeaderIndices — that used to leave the
+  // header as just a repositioned child of the scroll content, which painted (and on Android,
+  // even ate taps for) the 만화보기/몬스터 도감 buttons whenever a card scrolled up underneath it.
+  stickyArea: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colors.page, paddingTop: 20 },
   headingRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingHorizontal: 16 },
   // Leaves room on the right for the two corner icons.
   heading: { flex: 1, paddingRight: 128 },

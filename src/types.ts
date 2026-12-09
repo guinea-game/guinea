@@ -1,6 +1,6 @@
 import type { SkillTimers } from "./state/skills";
 import type { CookGrade } from "./state/buffs";
-export type Tab = "battle" | "companions" | "inventory" | "skills" | "shop" | "milestone" | "kitchen" | "grocery" | "recipes" | "daily" | "comics" | "stats" | "guide" | "credits" | "backup";
+export type Tab = "battle" | "companions" | "inventory" | "skills" | "shop" | "milestone" | "kitchen" | "grocery" | "recipes" | "daily" | "comics" | "stats" | "guide" | "credits" | "backup" | "business";
 export type StatKey = "attack" | "criticalDamage" | "criticalChance" | "goldBonus" | "attackSpeed";
 export type BattlePhase = "idle" | "attacking" | "hit" | "defeated" | "entering";
 export type PlayerAnimation = "idle" | "attack" | "critical" | "win";
@@ -73,6 +73,15 @@ export interface GameState {
   bossBuffUntil?: number;
   // The shop's rewarded ads watched today (SHOP_ADS_PER_DAY of each kind a day).
   shopAds?: { day: string; gems: number; gold: number };
+  // 광고 제거 (ShopScreen, src/iap's REMOVE_ADS_SKU) owned — once true, every "watch an ad for
+  // X" button just hands the reward out with no ad, and the every-4-stage interstitial never
+  // fires. Missing on older saves = false (ads not removed).
+  adsRemoved?: boolean;
+  // The one-time "첫 설치 기념 무료 기니상자" ad offer (FreeBoxOfferModal) already used — note
+  // the asymmetric default: missing on a brand-new save (initialState) means the offer is
+  // still available, but missing on a save loaded from storage (one that predates this field)
+  // is forced to true at load time (useGameState) so only an actual first install ever sees it.
+  freeBoxAdClaimed?: boolean;
   // Shown on the header profile; missing on older saves (falls back to DEFAULT_NICKNAME).
   nickname?: string;
   // Set once the first-run tutorial is finished or skipped; missing on older saves.

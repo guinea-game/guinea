@@ -12,3 +12,8 @@ export const GEM_PACK_AMOUNTS: Record<GemPackSku, number> = {
   gems_3000: 3000,
   gems_10000: 10000,
 };
+
+// A one-time, non-consumable purchase (unlike the gem packs above): owning it just flips
+// GameState.adsRemoved to true forever — see src/ads's adsRemoved flag and ShopScreen's
+// 광고 제거 button.
+export const REMOVE_ADS_SKU = "remove_ads" as const;

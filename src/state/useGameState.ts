@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { EnemyKind, GameState, Outfit, SkillId, StatKey, UpgradeMode } from "../types";
 import { ATTENDANCE_REWARDS, getAttendance, todayKey } from "./attendance";
-import { subscribeAdShowing } from "../ads";
-import { initIap, subscribeGemDelivery } from "../iap";
+import { setAdsRemoved, showInterstitial, subscribeAdShowing } from "../ads";
+import { initIap, subscribeAdsRemovedDelivery, subscribeGemDelivery } from "../iap";
 import { GEM_PACK_AMOUNTS } from "./iapCatalog";
 import { LATEST_UPDATE } from "./updates";
 import { GLUTTON_FOOD_MULTIPLIER, INITIAL_SKILL_TIMERS, SKILL_SWAP_LOCK_MS, getSkill } from "./skills";
@@ -94,6 +94,9 @@ export const GEM_BOX_PRICE = 1500;
 export const FLYING_GEM_CATCH_REWARD = 1;
 export const FLYING_GEM_AD_REWARD = 4;
 export const FLYING_GEM_ADS_PER_DAY = 8;
+// A preloaded interstitial every this many newly-reached stages (see the highestStageNumber
+// effect below) — skipped entirely once 광고 제거 is owned.
+export const STAGE_AD_INTERVAL = 4;
 const flyingGemAdsToday = (state: GameState) => (state.flyingGemAds?.day === todayKey() ? state.flyingGemAds.count : 0);
 // Gold each of the three post-intro gift kills pays at the least (the first attack
 // upgrade costs 120).
@@ -375,6 +378,19 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
       setState((previous) => ({ ...previous, gems: previous.gems + amount }));
     });
   }, [loaded]);
+  // 광고 제거 (non-consumable, see src/iap): once granted, every "watch an ad for X" button in
+  // the game just hands its reward out with no actual ad — see src/ads's adsRemoved flag. The
+  // save's own adsRemoved flag is kept in sync with it below (not gated on `loaded`, so the
+  // module starts out matching the fresh-save default of false too).
+  useEffect(() => {
+    if (!loaded) return;
+    return subscribeAdsRemovedDelivery(() => {
+      setState((previous) => (previous.adsRemoved ? previous : { ...previous, adsRemoved: true }));
+    });
+  }, [loaded]);
+  useEffect(() => {
+    setAdsRemoved(state.adsRemoved ?? false);
+  }, [state.adsRemoved]);
   // Shown once after a load that found meaningful time away; dismissed by the player.
   const [offlineSummary, setOfflineSummary] = useState<OfflineSummary | null>(null);
   // Carries the save's lastSeenAt forward on every autosave so a later background event
@@ -383,6 +399,10 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   // Last level the level-up burst has already fired for — synced here (not reactively)
   // so loading a save at a higher level, or an offline-progress jump, never triggers it.
   const previousLevelRef = useRef(state.level);
+  // Same idea, for the every-STAGE_AD_INTERVAL-stage-clears interstitial below — synced from
+  // the load the same way previousLevelRef is, so loading a save already well into a loop
+  // never fires a spurious ad on mount.
+  const previousHighestStageRef = useRef(state.highestStageNumber ?? state.stageNumber);
 
   useEffect(() => {
     loadSave().then((save) => {
@@ -419,6 +439,13 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         const skillTutorialDone = save.state.skillTutorialDone ?? false;
         // Saves already past the intro predate the upgrade tutorial — they skip it.
         const upgradeTutorialDone = save.state.upgradeTutorialDone ?? Boolean(save.state.tutorialDone);
+        // The 처음 설치 전용 무료 기니상자 offer (see FreeBoxOfferModal below): this field is
+        // only ever missing on a save that already existed before the feature shipped, so a
+        // missing value here means "already past the point where this would make sense" —
+        // treated as already claimed. A truly fresh install never reaches this branch at all
+        // (there's no save to load), so its initialState default (undefined = unclaimed) is
+        // what actually leaves the offer available.
+        const freeBoxAdClaimed = save.state.freeBoxAdClaimed ?? true;
         // Saves from before the ingredient codex start it from whatever's in the bag now.
         const discoveredItems = save.state.discoveredItems ?? inventory.filter((item) => item.type === "food").map((item) => item.name);
         // Saves from before the cookbook have no cooked-recipe record; anything already sitting
@@ -435,6 +462,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
           recipeTutorialDone,
           skillTutorialDone,
           upgradeTutorialDone,
+          freeBoxAdClaimed,
           discoveredItems,
           droppedItems: save.state.droppedItems ?? discoveredItems,
           cookedRecipes,
@@ -459,6 +487,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
           }
         }
         previousLevelRef.current = loadedState.level;
+        previousHighestStageRef.current = loadedState.highestStageNumber ?? loadedState.stageNumber;
         // The saved stage is where the player already is, not one they just reached — mark it
         // announced in the same update so loading it doesn't pop the stage-clear banner.
         setAnnouncedStageNumber(loadedState.stageNumber);
@@ -576,6 +605,20 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     }
     previousLevelRef.current = state.level;
   }, [state.level, loaded]);
+
+  // An interstitial every STAGE_AD_INTERVAL stage clears — highestStageNumber (not the
+  // displayed stageNumber) is the right signal: it climbs once per newly-reached stage even
+  // during a 광고 보고 2배속 stage-repeat (where stageNumber itself doesn't move), and resets to
+  // 0 on a loop advance, so the count restarts cleanly each loop instead of drifting off a
+  // multiple of 4. Fire-and-forget: showInterstitial() itself no-ops quietly if ads are
+  // removed, or there's simply no ad preloaded at that exact moment.
+  useEffect(() => {
+    if (!loaded) return;
+    const current = state.highestStageNumber ?? state.stageNumber;
+    const previous = previousHighestStageRef.current;
+    previousHighestStageRef.current = current;
+    if (current > previous && current % STAGE_AD_INTERVAL === 0) showInterstitial();
+  }, [state.highestStageNumber, state.stageNumber, loaded]);
 
   // Golden/boss reward toasts never un-set themselves — they just fade out visually inside
   // their own component. Without this, leaving the battle tab and coming back remounts
@@ -957,12 +1000,14 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     }
   };
 
-  // Dev cheat (SettingsModal, __DEV__ only): pops the closed box on demand, without actually
-  // having cleared a loop 4+ run — same state confirmLoopAdvance sets, so it plays out and
-  // dismisses exactly like the real thing (loop still advances on 확인, same as always).
+  // Dev cheat (SettingsModal, __DEV__ only): pops the closed box on demand, purely to preview
+  // its art/animation — fromLoop: false, same as buyGemBox, so dismissing it just grants
+  // whatever companion it found (if any) and nothing else changes. It used to mirror the real
+  // loop-4+ box exactly (fromLoop: true), which meant testing it also silently advanced the
+  // save's actual loop count — not what a "let me just look at the box" cheat should do.
   const forceOpenLoopBox = () => {
     if (loopBox) return;
-    setLoopBox({ opened: false, outfit: null, fromLoop: true });
+    setLoopBox({ opened: false, outfit: null, fromLoop: false });
   };
 
   // Spends gems for a guaranteed-still-missing BOX_RESCUE_OUTFITS companion, any time — not
@@ -976,6 +1021,18 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     setState((previous) => (previous.gems < GEM_BOX_PRICE ? previous : { ...previous, gems: previous.gems - GEM_BOX_PRICE }));
     setLoopBox({ opened: false, outfit: null, fromLoop: false });
     return true;
+  };
+
+  // The first-install-only free box offer (FreeBoxOfferModal, GameScreen): called as a
+  // RewardedAdModal's onClaim, same as watchAdForSpeedBoost etc. below — the ad itself has
+  // already played by the time this runs. One-shot: freeBoxAdClaimed flips true the instant
+  // it's used, win or not, so there's never a second free pull even if BOX_RESCUE_OUTFITS is
+  // already exhausted by the time this fires (shouldn't happen this early, but openLoopBox's
+  // own pool check already degrades to "no companion" gracefully either way).
+  const watchAdForFreeBox = () => {
+    if (state.freeBoxAdClaimed || loopBox) return;
+    setState((previous) => ({ ...previous, freeBoxAdClaimed: true }));
+    setLoopBox({ opened: false, outfit: null, fromLoop: false });
   };
 
   // 간호사기니: pushes every still-running food buff's expiry out by `ms` — her passive (every
@@ -2032,6 +2089,10 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
     // Whether buyGemBox has anything left to find — every BOX_RESCUE_OUTFITS companion
     // already owned disables the shop button instead of selling a guaranteed-empty pull.
     gemBoxHasStock: BOX_RESCUE_OUTFITS.some((outfit) => !(state.purchasedOutfits ?? []).includes(outfit)),
+    watchAdForFreeBox,
+    // Whether the first-install free box offer is still there to show at all (unclaimed, and
+    // — same fairness rule as gemBoxHasStock — there's actually a companion left to find).
+    freeBoxOfferAvailable: !state.freeBoxAdClaimed && BOX_RESCUE_OUTFITS.some((outfit) => !(state.purchasedOutfits ?? []).includes(outfit)),
     // What's been opened in the album and the recipe shop stays open.
     clearedStages: getClearedBosses(state),
     // Closing without the ad still pays the base gems.
