@@ -4,11 +4,9 @@
 # this has to run as its own codemagic.yaml step, between "Generate iOS project" and
 # "Install CocoaPods dependencies", every time.
 #
-# Adds the Unity Ads network adapter pod. Without it, unity-levelplay-mediation's core
-# IronSourceSDK pod only carries ironSource's own in-house bidding demand — Unity Ads shows as
-# configured/bidding-enabled in the LevelPlay dashboard but never actually places a bid.
-# No version pin, matching the plugin's own example app
-# (ironsource-mobile/react-native-SDK/example/ios/Podfile).
+# Adds LevelPlay network adapter pods. Without them, unity-levelplay-mediation's core
+# IronSourceSDK pod only carries ironSource's own in-house bidding demand — each network shows
+# as configured/bidding-enabled in the LevelPlay dashboard but never actually places a bid.
 set -euo pipefail
 
 PODFILE="ios/Podfile"
@@ -18,17 +16,27 @@ if [ ! -f "$PODFILE" ]; then
   exit 1
 fi
 
-if grep -q "IronSourceUnityAdsAdapter" "$PODFILE"; then
-  echo "IronSourceUnityAdsAdapter already present in $PODFILE, skipping"
-  exit 0
-fi
-
 if ! grep -q "use_expo_modules!" "$PODFILE"; then
   echo "error: could not find 'use_expo_modules!' anchor in $PODFILE" >&2
   exit 1
 fi
 
-perl -0pi -e "s/^([ \t]*use_expo_modules!\s*\n)/\$1  pod 'IronSourceUnityAdsAdapter'\n/m" "$PODFILE"
+add_pod() {
+  local marker="$1"
+  local line="$2"
+  if grep -q "$marker" "$PODFILE"; then
+    echo "$marker already present in $PODFILE, skipping"
+    return
+  fi
+  perl -0pi -e "s/^([ \t]*use_expo_modules!\s*\n)/\$1  $line\n/m" "$PODFILE"
+  grep -q "$marker" "$PODFILE" || { echo "error: patch did not apply for $marker" >&2; exit 1; }
+  echo "Added $marker to $PODFILE"
+}
 
-grep -q "IronSourceUnityAdsAdapter" "$PODFILE" || { echo "error: patch did not apply" >&2; exit 1; }
-echo "Added IronSourceUnityAdsAdapter to $PODFILE"
+# No version pin, matching the plugin's own example app
+# (ironsource-mobile/react-native-SDK/example/ios/Podfile).
+add_pod "IronSourceUnityAdsAdapter" "pod 'IronSourceUnityAdsAdapter'"
+# Pinned to the version current as of 2026-12-20 per Unity's own LevelPlay docs
+# (docs.unity.com/en-us/grow/levelplay/sdk/ios/networks/guides/google-admob) — bump if that
+# page's pinned version has moved on and this one starts failing `pod install`.
+add_pod "IronSourceAdMobAdapter" "pod 'IronSourceAdMobAdapter', '5.20.0.0'"

@@ -9,9 +9,10 @@
     "ios": {
       "bundleIdentifier": "com.guinea.adventure",
       "supportsTablet": true,
-      "buildNumber": "29",
+      "buildNumber": "30",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "GADApplicationIdentifier": "ca-app-pub-7612859698236948~9460196159",
         "SKAdNetworkItems": [
           { "SKAdNetworkIdentifier": "t38b2kh725.skadnetwork" },
           { "SKAdNetworkIdentifier": "44jx6755aq.skadnetwork" },
@@ -103,7 +104,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.guinea.adventure",
-      "versionCode": 29
+      "versionCode": 30
     },
     "web": {
       "favicon": "./assets/app-icon.png"
@@ -111,6 +112,7 @@
     "plugins": [
       "./plugins/withLevelPlayTopViewController",
       "./plugins/withOptionalPortraitFeature",
+      "./plugins/withAdMobManifest",
       "expo-iap",
       [
         "expo-font",
