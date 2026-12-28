@@ -2,16 +2,17 @@
   "expo": {
     "name": "기니 키우기",
     "slug": "gini_app",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "orientation": "portrait",
     "icon": "./assets/app-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.guinea.adventure",
       "supportsTablet": true,
-      "buildNumber": "30",
+      "buildNumber": "31",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleLocalizations": ["ko", "en", "ja", "zh-Hans", "zh-Hant"],
         "GADApplicationIdentifier": "ca-app-pub-7612859698236948~9460196159",
         "SKAdNetworkItems": [
           { "SKAdNetworkIdentifier": "t38b2kh725.skadnetwork" },
@@ -104,7 +105,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.guinea.adventure",
-      "versionCode": 30
+      "versionCode": 31
     },
     "web": {
       "favicon": "./assets/app-icon.png"
