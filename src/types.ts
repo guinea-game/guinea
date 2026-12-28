@@ -82,6 +82,9 @@ export interface GameState {
   // still available, but missing on a save loaded from storage (one that predates this field)
   // is forced to true at load time (useGameState) so only an actual first install ever sees it.
   freeBoxAdClaimed?: boolean;
+  // Loop 4+: a free 기니상자 chance at stage 25 clear, not just the stage 50/loop-end one — one
+  // per loop, reset to false by applyLoopAdvance. Missing on older saves = not yet claimed.
+  stage25BoxClaimed?: boolean;
   // Shown on the header profile; missing on older saves (falls back to DEFAULT_NICKNAME).
   nickname?: string;
   // Set once the first-run tutorial is finished or skipped; missing on older saves.

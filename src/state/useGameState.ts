@@ -89,6 +89,11 @@ export const GOLD_PACK_GEM_COST = [100, 350, 900, 2500] as const;
 // reaching loop 4. Priced below the 3,000-gem guaranteed-pick price (unlocks.ts's
 // OUTFIT_GEM_PRICE) since which companion you get is left to chance.
 export const GEM_BOX_PRICE = 1500;
+// 기니상자 자체가 열리기 시작하는 회차. 4회차(loopsCompleted가 4 이상이 될 예정)부터, 한 회차당
+// 2번(25스테이지 클리어 + 50스테이지/회차 끝 클리어) 무료 상자 기회가 생긴다.
+const LOOP_BOX_STARTS_AT = 4;
+// 25스테이지(표시 기준) 클리어 = stageNumber 24(0-indexed) 클리어.
+const STAGE25_BOX_STAGE_NUMBER = 24;
 // The winged gem: the catch itself pays this much immediately, and the ad it then offers
 // pays this many more on top; ads a day before only coins fly.
 export const FLYING_GEM_CATCH_REWARD = 1;
@@ -867,6 +872,12 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
       // nowhere new to walk into would. Saying 예 there is what actually loops it.
       const atLastStage = boss && previous.stageNumber >= LAST_STAGE_NUMBER;
       if (atLastStage) setLoopPrompt(true);
+      // 25스테이지(표시) 클리어: 기니상자가 열리는 회차(4회차~)부터는 50스테이지/회차 끝 때와
+      // 별도로, 회차당 한 번 더 무료 기니상자 기회를 준다 (loopBox 아래 참고).
+      const stage25BoxUnlocked = (previous.loopsCompleted ?? 0) + 1 >= LOOP_BOX_STARTS_AT;
+      const triggerStage25Box =
+        boss && previous.stageNumber === STAGE25_BOX_STAGE_NUMBER && stage25BoxUnlocked && !previous.stage25BoxClaimed;
+      if (triggerStage25Box) setLoopBox({ opened: false, outfit: null, fromLoop: false });
       const advancedStageNumber = boss && !atLastStage ? previous.stageNumber + 1 : previous.stageNumber;
       // 스테이지 반복 (ad boost): the clear still opens the next stage, but you stay here.
       const repeating = (previous.repeatStageUntil ?? 0) > Date.now();
@@ -904,6 +915,7 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         purchasedOutfits,
         stageKills: boss ? 0 : wasMiniBoss ? previous.stageKills : previous.stageKills + 1,
         stageMiniBosses: boss ? 0 : (previous.stageMiniBosses ?? 0) + (wasMiniBoss ? 1 : 0),
+        stage25BoxClaimed: triggerStage25Box ? true : previous.stage25BoxClaimed,
         totalGoldEarned,
         bossKills,
         level,
@@ -936,6 +948,8 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
         highestStageNumber: 0,
         loopsCompleted,
         purchasedOutfits,
+        // New loop, new 25스테이지 상자 chance.
+        stage25BoxClaimed: false,
         currentStage: getStageLabel(0),
         attack: initialState.attack,
         criticalDamage: initialState.criticalDamage,
@@ -959,7 +973,6 @@ export function useGameState({ externallyPaused = false }: { externallyPaused?: 
   // this box is the one holding back a real loop advance (confirmLoopAdvance/forceOpenLoopBox)
   // or a standalone gem purchase (buyGemBox) that shouldn't touch the loop at all.
   const [loopBox, setLoopBox] = useState<{ opened: boolean; outfit: Outfit | null; fromLoop: boolean } | null>(null);
-  const LOOP_BOX_STARTS_AT = 4;
 
   // Answers loopPrompt (see handleEnemyDefeat's atLastStage branch). 아니요 just closes it —
   // the state's already sitting on the last stage, same as a boss kill with nowhere new to go

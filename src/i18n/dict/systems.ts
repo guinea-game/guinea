@@ -197,6 +197,8 @@ export const SYSTEMS_DICT: Record<string, string> = {
   "2회차부터는 텔레포트 스테이지 제한이 풀려요": "Teleport's stage restriction is lifted from loop 2 onward",
   "동남아·서부·라틴 지역에 새 배경음악 적용": "New background music for the Southeast Asia, Western, and Latin regions",
   "낚시 요리 미니게임 손맛이 더 좋아졌어요": "The fishing minigame feels snappier now",
+  "기니상자, 더 자주 열려요!": "The Gini Box opens more often now!",
+  "4회차부터는 25스테이지·50스테이지를 클리어할 때마다 기니상자 등장 — 회차당 두 번!": "From loop 4 onward, a Gini Box appears every time you clear stage 25 or stage 50 — twice per loop!",
   "매일 받는 출석 보상과 더 풍성해진 오프라인 보상": "Daily attendance rewards, and richer offline rewards",
   "기니의 발자취 · 게임 가이드 · 세이브 백업 추가": "Added Gini's Footprints, the Game Guide, and Save Backup",
   "시작 화면과 판타지 지역의 새 음악": "New music for the title screen and the fantasy region",
