@@ -15,7 +15,8 @@ const LANGUAGES: [Lang, string][] = [
   ["ko", "한국어"],
   ["en", "EN"],
   ["ja", "日本語"],
-  ["zh", "中文"],
+  ["zh", "简中"],
+  ["zh-hant", "繁中"],
 ];
 
 export function SettingsModal({
@@ -358,7 +359,7 @@ const styles = StyleSheet.create({
   sfxLabel: { fontSize: 15, fontWeight: "700", fontFamily: fonts.bold, color: colors.ink },
   sliderWrap: { width: 140 },
   hapticButton: { minHeight: 28, paddingHorizontal: 16 },
-  langRow: { flexDirection: "row", gap: 5 },
+  langRow: { flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 5 },
   langChip: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10, backgroundColor: "#e4d6b8", borderWidth: 1.5, borderColor: colors.line },
   langChipActive: { backgroundColor: colors.green },
   langChipText: { fontSize: 11, fontWeight: "800", fontFamily: fonts.bold, color: colors.ink },

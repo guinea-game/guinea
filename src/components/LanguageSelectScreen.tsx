@@ -46,7 +46,12 @@ export function LanguageSelectScreen({ onDone }: { onDone: () => void }) {
               日本語
             </GameButton>
             <GameButton variant="beige" onPress={() => choose("zh")} style={styles.button} textStyle={styles.buttonText}>
-              中文
+              简体中文
+            </GameButton>
+          </View>
+          <View style={styles.buttons}>
+            <GameButton variant="beige" onPress={() => choose("zh-hant")} style={styles.button} textStyle={styles.buttonText}>
+              繁體中文
             </GameButton>
           </View>
           <Text style={styles.hint}>나중에 설정에서 바꿀 수 있어요 · You can change this later in Settings</Text>

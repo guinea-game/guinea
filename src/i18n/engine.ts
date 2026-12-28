@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { DICT_EN, DICT_JA, DICT_ZH } from "./dict";
+import { DICT_EN, DICT_JA, DICT_ZH, DICT_ZH_HANT } from "./dict";
+import { toZhHant } from "./zhHantFallback";
 
-export type Lang = "ko" | "en" | "ja" | "zh";
+export type Lang = "ko" | "en" | "ja" | "zh" | "zh-hant";
 
 const LANGUAGE_KEY = "gini.language";
-const VALID_LANGS: Lang[] = ["ko", "en", "ja", "zh"];
+const VALID_LANGS: Lang[] = ["ko", "en", "ja", "zh", "zh-hant"];
 
 // Korean by default (the app's primary market); same persisted-singleton shape as
 // haptics.ts/sound.ts, just for the language pick instead of a volume/toggle.
@@ -62,6 +63,8 @@ export function useLanguage() {
 // exists. Any missing entry falls back to the explicit `ja`/`zh` arg if given, else to
 // English, then to the Korean itself, so nothing ever breaks or goes blank while a
 // dictionary (or a template's ja/zh args) is incomplete.
+// "zh-hant" (Traditional Chinese) reuses the same `zh` call-site argument rather than
+// taking a 5th one — see the case below for how it's derived from it and from DICT_ZH.
 export function t(ko: string, en?: string, ja?: string, zh?: string): string {
   switch (language) {
     case "ko":
@@ -72,6 +75,15 @@ export function t(ko: string, en?: string, ja?: string, zh?: string): string {
       return ja !== undefined ? ja : (DICT_JA[ko] ?? en ?? ko);
     case "zh":
       return zh !== undefined ? zh : (DICT_ZH[ko] ?? en ?? ko);
+    case "zh-hant": {
+      // zh (simplified) literal always wins over the dictionary when given — same
+      // precedence as "zh" above — but it's Simplified text, so run it through the
+      // char-level fallback converter first. Only once there's no literal do we prefer
+      // the pre-translated (and higher quality) zh-hant dictionary over converting
+      // DICT_ZH on the fly.
+      if (zh !== undefined) return toZhHant(zh);
+      return DICT_ZH_HANT[ko] ?? (DICT_ZH[ko] !== undefined ? toZhHant(DICT_ZH[ko]) : (en ?? ko));
+    }
     default:
       return ko;
   }

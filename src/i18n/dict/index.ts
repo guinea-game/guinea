@@ -18,6 +18,13 @@ import { BESTIARY_DICT_ZH } from "./bestiary.zh";
 import { COMICS_DICT_ZH } from "./comics.zh";
 import { UI_DICT_ZH } from "./ui.zh";
 
+import { ITEMS_DICT_ZH_HANT } from "./items.zh-hant";
+import { STAGES_DICT_ZH_HANT } from "./stages.zh-hant";
+import { SYSTEMS_DICT_ZH_HANT } from "./systems.zh-hant";
+import { BESTIARY_DICT_ZH_HANT } from "./bestiary.zh-hant";
+import { COMICS_DICT_ZH_HANT } from "./comics.zh-hant";
+import { UI_DICT_ZH_HANT } from "./ui.zh-hant";
+
 // One merged Korean → English map for every data-file-sourced string (item/recipe
 // names, stage names, skill/buff/quest text, bestiary stories, comic dialogue).
 // Split into per-domain files above so independent translation passes don't collide
@@ -52,4 +59,15 @@ export const DICT_ZH: Record<string, string> = {
   ...BESTIARY_DICT_ZH,
   ...COMICS_DICT_ZH,
   ...UI_DICT_ZH,
+};
+
+// Traditional Chinese (Taiwan) — machine-converted from DICT_ZH via opencc-js (s2twp);
+// see .scratch conversion note in engine.ts for how to regenerate after DICT_ZH changes.
+export const DICT_ZH_HANT: Record<string, string> = {
+  ...ITEMS_DICT_ZH_HANT,
+  ...STAGES_DICT_ZH_HANT,
+  ...SYSTEMS_DICT_ZH_HANT,
+  ...BESTIARY_DICT_ZH_HANT,
+  ...COMICS_DICT_ZH_HANT,
+  ...UI_DICT_ZH_HANT,
 };

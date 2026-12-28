@@ -9,7 +9,7 @@ const FETCH_TIMEOUT_MS = 4000;
 
 type EventEntry = {
   id: string;
-  title: Partial<Record<"ko" | "en" | "ja" | "zh", string>>;
+  title: Partial<Record<"ko" | "en" | "ja" | "zh" | "zh-hant", string>>;
   // "YYYY-MM-DD", read as this device's local calendar day (not UTC) — see parseLocalDate.
   start: string;
   end: string;
@@ -38,7 +38,9 @@ function parseLocalDate(dateStr: string, endOfDay: boolean): number {
 
 function titleFor(event: EventEntry): string {
   const lang = getLanguage();
-  return event.title[lang] ?? event.title.ko ?? event.title.en ?? event.id;
+  // zh-hant falls back to the simplified zh entry (still Chinese) before ko/en, in case
+  // event-config.json hasn't been given a zh-hant title yet for an older event.
+  return event.title[lang] ?? (lang === "zh-hant" ? event.title.zh : undefined) ?? event.title.ko ?? event.title.en ?? event.id;
 }
 
 async function fetchConfig(): Promise<RemoteEventConfig | null> {

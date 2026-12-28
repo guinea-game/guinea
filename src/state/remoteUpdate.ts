@@ -23,7 +23,7 @@ type PlatformUpdateInfo = { latestVersion: string; url?: string };
 type RemoteUpdateConfig = {
   ios?: PlatformUpdateInfo;
   android?: PlatformUpdateInfo;
-  message?: Partial<Record<"ko" | "en" | "ja" | "zh", string>>;
+  message?: Partial<Record<"ko" | "en" | "ja" | "zh" | "zh-hant", string>>;
 };
 
 export type UpdateNotice = { latestVersion: string; message: string; storeUrl?: string };
@@ -64,6 +64,9 @@ export async function checkForUpdate(platformOS: string): Promise<UpdateNotice |
   const platformInfo = platformOS === "ios" ? config?.ios : platformOS === "android" ? config?.android : undefined;
   if (!platformInfo?.latestVersion || !isNewerVersion(platformInfo.latestVersion, CURRENT_VERSION)) return null;
   const lang = getLanguage();
-  const message = config?.message?.[lang] ?? config?.message?.ko ?? config?.message?.en ?? "";
+  // zh-hant falls back to the simplified zh message (still Chinese) before ko/en, in case
+  // update-config.json hasn't been given a zh-hant message yet.
+  const message =
+    config?.message?.[lang] ?? (lang === "zh-hant" ? config?.message?.zh : undefined) ?? config?.message?.ko ?? config?.message?.en ?? "";
   return { latestVersion: platformInfo.latestVersion, message, storeUrl: platformInfo.url };
 }
